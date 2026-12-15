@@ -106,7 +106,7 @@ def execute(cmd):
     if c == 'tap' and len(parts) == 3:
         run('adb', 'shell', 'input', 'tap', parts[1], parts[2], timeout=30); time.sleep(2); return 'tapped'
     if c == 'swipe' and len(parts) == 6:
-        run('adb', 'shell', 'input', 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5], timeout=30); time.sleep(2); return 'swiped'
+        run('adb', 'shell', 'input', 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5], timeout=int(parts[5])//1000+60); time.sleep(2); return 'swiped'
     if c == 'key' and len(parts) == 2:
         run('adb', 'shell', 'input', 'keyevent', parts[1], timeout=30); time.sleep(1); return 'key'
     if c == 'wait' and len(parts) == 2:
