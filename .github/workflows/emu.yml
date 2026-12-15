@@ -25,4 +25,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MINUTES: ${{ inputs.minutes }}
           ISSUE: ${{ inputs.issue }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: bash emu.sh
