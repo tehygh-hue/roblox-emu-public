@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess, time, base64, csv, io, json, socket, os
+import subprocess, time, base64, csv, io, json, socket, os, random, struct
 def run(*a, **k):
     return subprocess.run(a, capture_output=True, text=True, **k)
 def route_exception():
@@ -25,9 +25,35 @@ def geo():
         return d.get('countryCode', ''), d.get('city', '') + '/' + d.get('regionName', ''), d.get('query', '')
     except Exception:
         return '', '', r.stdout[:100]
+def udp_ok():
+    for host, port in [('stun.l.google.com', 19302), ('stun.cloudflare.com', 3478), ('stun1.l.google.com', 19302)]:
+        try:
+            ip = socket.gethostbyname(host)
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(4)
+            tid = os.urandom(12)
+            req = struct.pack('>HHI', 0x0001, 0, 0x2112A442) + tid
+            s.sendto(req, (ip, port))
+            data, _ = s.recvfrom(2048)
+            s.close()
+            if len(data) >= 20:
+                print('udp ok via', host, flush=True)
+                return True
+        except Exception as e:
+            print('udp fail', host, e, flush=True)
+    return False
+def connect(cfg):
+    with open('/tmp/vpn.ovpn', 'w') as f:
+        f.write(cfg)
+    with open('/tmp/vpn-auth.txt', 'w') as f:
+        f.write('vpn\nvpn\n')
+    run('sudo', 'pkill', 'openvpn')
+    time.sleep(2)
+    subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/openvpn.log'])
+    time.sleep(13)
 def main():
     route_exception()
-    print('geo before', geo(), flush=True)
+    print('geo before', geo(), 'udp', udp_ok(), flush=True)
     r = run('curl', '-s', '--max-time', '30', 'https://www.vpngate.net/api/iphone/')
     rows = []
     for line in r.stdout.splitlines():
@@ -40,36 +66,31 @@ def main():
         if len(row) >= 15 and row[6] == 'KR':
             rows.append(row)
     print('KR servers', len(rows), flush=True)
+    random.shuffle(rows)
     fallback = None
-    for i, row in enumerate(rows[:25]):
+    seoul_noudp = None
+    for i, row in enumerate(rows[:40]):
         cfg = base64.b64decode(row[14]).decode('utf-8', 'ignore')
         cfg = cfg.replace('auth-user-pass', 'auth-user-pass /tmp/vpn-auth.txt')
         cfg += '\nscript-security 2\nup /etc/openvpn/update-resolv-conf\ndown /etc/openvpn/update-resolv-conf\n'
-        with open('/tmp/vpn.ovpn', 'w') as f:
-            f.write(cfg)
-        with open('/tmp/vpn-auth.txt', 'w') as f:
-            f.write('vpn\nvpn\n')
-        run('sudo', 'pkill', 'openvpn')
-        time.sleep(2)
-        subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/openvpn.log'])
-        time.sleep(16)
+        proto = [l.strip() for l in cfg.splitlines() if l.strip().startswith(('proto', 'remote '))]
+        connect(cfg)
         cc, city, ip = geo()
-        print('try', i, row[0], cc, city, ip, flush=True)
-        if cc == 'KR' and 'Seoul' in city:
+        u = udp_ok() if cc == 'KR' else False
+        print('try', i, row[0], proto, cc, city, ip, 'udp', u, flush=True)
+        if cc == 'KR' and 'Seoul' in city and u:
             print('SEOUL-OK', ip, flush=True)
             return 0
-        if cc == 'KR' and fallback is None:
+        if cc == 'KR' and u and fallback is None:
             fallback = (row, cfg)
-    if fallback:
-        row, cfg = fallback
-        with open('/tmp/vpn.ovpn', 'w') as f:
-            f.write(cfg)
-        run('sudo', 'pkill', 'openvpn')
-        time.sleep(2)
-        subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/openvpn.log'])
-        time.sleep(16)
-        print('KR-FALLBACK', geo(), flush=True)
-        return 0
+        if cc == 'KR' and 'Seoul' in city and seoul_noudp is None:
+            seoul_noudp = (row, cfg)
+    for name, fb in [('KR-FALLBACK', fallback), ('SEOUL-NOUDP', seoul_noudp)]:
+        if fb:
+            row, cfg = fb
+            connect(cfg)
+            print(name, geo(), 'udp', udp_ok(), flush=True)
+            return 0
     print('VPN-FAIL', geo(), flush=True)
     return 1
 if __name__ == '__main__':
