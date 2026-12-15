@@ -141,7 +141,7 @@ def execute(cmd):
     return 'unknown'
 
 def ack(cmd, res):
-    if cmd.startswith('noshot') or cmd.startswith('text') or os.path.exists('/tmp/noshot'):         (open('/tmp/noshot','w').close() if cmd == 'noshot on' else os.remove('/tmp/noshot') if cmd == 'noshot off' and os.path.exists('/tmp/noshot') else None); comment('ack noshot [no shot]'); return     if cmd.startswith('text') or os.path.exists('/tmp/noshot'):
+    if cmd.startswith('noshot') or cmd.startswith('text') or os.path.exists('/tmp/noshot'):         (open('/tmp/noshot','w').close() if cmd == 'noshot on' else os.remove('/tmp/noshot') if cmd == 'noshot off' and os.path.exists('/tmp/noshot') else None); comment('ack noshot [no shot]'); return
         comment('ack text -> ' + res + ' [redacted, no shot]'); return
     name, url = shot_upload('after')
     if url:
