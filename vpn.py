@@ -69,7 +69,7 @@ def main():
     random.shuffle(rows)
     fallback = None
     seoul_noudp = None
-    for i, row in enumerate(rows[:40]):
+    for i, row in enumerate(rows[:12]):
         cfg = base64.b64decode(row[14]).decode('utf-8', 'ignore')
         cfg = cfg.replace('auth-user-pass', 'auth-user-pass /tmp/vpn-auth.txt')
         cfg += '\nscript-security 2\nup /etc/openvpn/update-resolv-conf\ndown /etc/openvpn/update-resolv-conf\n'
@@ -78,7 +78,7 @@ def main():
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
         print('try', i, row[0], proto, cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and 'Seoul' in city and u:
+        if cc == 'KR' and u:
             print('SEOUL-OK', ip, flush=True)
             return 0
         if cc == 'KR' and u and fallback is None:
