@@ -84,7 +84,7 @@ def merge_install(base, libsrc, abi):
     try:
         merged = '/tmp/merged-unsigned.apk'
         zb = zipfile.ZipFile(base); zl = zipfile.ZipFile(libsrc)
-        libnames = [e for e in zl.namelist() if e.startswith('lib/') and e.endswith('.so')]
+        libnames = [e for e in zl.namelist() if e.startswith('lib/' + abi + '/') and e.endswith('.so')]
         with zipfile.ZipFile(merged, 'w') as out:
             for info in zb.infolist():
                 e = info.filename
@@ -131,7 +131,7 @@ def main():
         print('NO_BASE', flush=True); return 1
     base = max(bases, key=version_of)
     print('BASE', base, flush=True)
-    for abi in ['x86_64', 'arm64-v8a', 'armeabi-v7a', 'x86']:
+    for abi in ['arm64-v8a', 'x86_64', 'armeabi-v7a', 'x86']:
         cands = sorted([p for p, libs in libsrcs if abi in libs], key=version_of, reverse=True)
         for libsrc in cands:
             print('LIBSRC', libsrc, 'abi', abi, flush=True)
