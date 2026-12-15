@@ -6,6 +6,10 @@ on:
         description: control minutes
         required: true
         default: '110'
+      issue:
+        description: control issue number
+        required: true
+        default: '3'
 permissions:
   contents: write
   issues: write
@@ -20,4 +24,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MINUTES: ${{ inputs.minutes }}
+          ISSUE: ${{ inputs.issue }}
         run: bash emu.sh
