@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess, os, time, json, sys, re
+import subprocess, os, time, json, sys, re, shlex
 REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
 OWNER = REPO.split('/')[0]
 ISSUE = os.environ.get('ISSUE', '1')
