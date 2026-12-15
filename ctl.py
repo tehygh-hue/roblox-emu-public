@@ -4,6 +4,7 @@ REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
 OWNER = REPO.split('/')[0]
 ISSUE = os.environ.get('ISSUE', '1')
 MINUTES = int(os.environ.get('MINUTES', '110'))
+START = time.time()
 
 def run(*a, timeout=60):
     try:
@@ -16,12 +17,12 @@ def run(*a, timeout=60):
         return subprocess.CompletedProcess(a, 1, '', str(e))
 
 def comment(msg):
-    for i in range(3):
-        r = run('gh', 'issue', 'comment', ISSUE, '-R', REPO, '-b', msg, timeout=30)
+    for i in range(2):
+        r = run('gh', 'issue', 'comment', ISSUE, '-R', REPO, '-b', msg, timeout=15)
         if r.returncode == 0:
             return True
         print('COMMENT_FAIL', i, r.returncode, (r.stderr or '')[-300:], flush=True)
-        time.sleep(3 * (i + 1))
+        time.sleep(2)
     return False
 
 def shot_upload(label):
@@ -31,20 +32,17 @@ def shot_upload(label):
     for i in range(2):
         try:
             with open(p, 'wb') as f:
-                subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=30)
+                subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=20)
         except Exception as e:
             print('SCREENCAP_FAIL', i, e, flush=True)
         if os.path.exists(p) and os.path.getsize(p) > 0:
             ok = True
             break
-        time.sleep(2)
+        time.sleep(1)
     if not ok:
         print('SHOT_EMPTY', name, flush=True)
         return name, ''
-    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=30)
-    if r.returncode != 0:
-        run('gh', 'release', 'create', 'evidence', '-R', REPO, '-t', 'evidence', '-n', 'evidence', timeout=60)
-        r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=30)
+    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=20)
     print('SHOT', name, os.path.getsize(p), r.returncode, (r.stderr or '')[-200:], flush=True)
     if r.returncode != 0:
         return name, ''
@@ -53,7 +51,7 @@ def shot_upload(label):
 def comments():
     out = []
     for page in range(3, 51):
-        r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100&page=' + str(page), timeout=30)
+        r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100&page=' + str(page), timeout=15)
         try:
             batch = json.loads(r.stdout)
         except Exception:
@@ -77,6 +75,13 @@ def ui_nodes():
     return nodes
 
 def execute(cmd):
+    if cmd.startswith('seq '):
+        results = []
+        for sub in cmd[4:].split(';'):
+            sub = sub.strip()
+            if sub:
+                results.append(execute(sub))
+        return 'seq ' + ','.join(results)
     parts = cmd.split()
     if not parts:
         return 'empty'
@@ -95,11 +100,11 @@ def execute(cmd):
         for n in ui_nodes():
             if want in n[0].lower():
                 x, y = (n[1] + n[3]) // 2, (n[2] + n[4]) // 2
-                run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=30); time.sleep(3)
+                run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=30); time.sleep(2)
                 return 'tapped ' + n[0] + ' ' + str(x) + ',' + str(y)
         return 'taptext_not_found ' + want
-    if c == 'geo': return 'geo ' + run('curl','-s','--max-time','10','https://ipinfo.io/json').stdout.replace(chr(10),' ')[:300]
-    if c == 'geo': return 'geo ' + run('curl','-s','--max-time','10','https://ipinfo.io/json').stdout.replace(chr(10),' ')[:300]
+    if c == 'geo':
+        return 'geo ' + run('curl', '-s', '--max-time', '10', 'https://ipinfo.io/json').stdout.replace(chr(10), ' ')[:300]
     if c == 'text' and len(parts) > 1:
         txt = ' '.join(parts[1:]).replace(' ', '%s')
         run('adb', 'shell', 'input', 'text', txt, timeout=30); time.sleep(1); return 'typed'
@@ -114,7 +119,7 @@ def execute(cmd):
     if c == 'shot':
         return 'shot'
     if c == 'launch':
-        run('adb', 'shell', 'monkey', '-p', 'com.roblox.client', '-c', 'android.intent.category.LAUNCHER', '1', timeout=60); time.sleep(20); return 'launched'
+        run('adb', 'shell', 'monkey', '-p', 'com.roblox.client', '-c', 'android.intent.category.LAUNCHER', '1', timeout=60); time.sleep(15); return 'launched'
     if c == 'deeplink' and len(parts) == 2 and parts[1].isdigit():
         run('adb', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'roblox://placeId=' + parts[1], timeout=60); time.sleep(5); return 'deeplinked'
     if c == 'vpn':
@@ -141,7 +146,11 @@ def execute(cmd):
     return 'unknown'
 
 def ack(cmd, res):
-    if (cmd.startswith('noshot') or cmd.startswith('text') or os.path.exists('/tmp/noshot')) and ((open('/tmp/noshot','w').close() if cmd == 'noshot on' else os.remove('/tmp/noshot') if cmd == 'noshot off' and os.path.exists('/tmp/noshot') else None) or True):
+    if cmd == 'noshot on':
+        open('/tmp/noshot', 'w').close()
+    if cmd == 'noshot off' and os.path.exists('/tmp/noshot'):
+        os.remove('/tmp/noshot')
+    if cmd.startswith('noshot') or cmd.startswith('text') or os.path.exists('/tmp/noshot'):
         comment('ack text -> ' + res + ' [redacted, no shot]'); return
     name, url = shot_upload('after')
     if url:
@@ -150,20 +159,29 @@ def ack(cmd, res):
         comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' upload_failed')
 
 def ntfy_poll(seen_n):
-    topic = os.environ.get('NTFY_TOPIC','')
-    if not topic: return False
-    out = run('curl','-s','--max-time','10','https://ntfy.sh/'+topic+'/json?poll=1&since=30m', timeout=20).stdout
+    topic = os.environ.get('NTFY_TOPIC', '')
+    if not topic:
+        return False
+    out = run('curl', '-s', '--max-time', '5', 'https://ntfy.sh/' + topic + '/json?poll=1&since=10m', timeout=10).stdout
     for line in out.splitlines():
-        try: m = json.loads(line)
-        except Exception: continue
-        if m.get('event') != 'message' or m.get('id') in seen_n: continue
+        try:
+            m = json.loads(line)
+        except Exception:
+            continue
+        if m.get('event') != 'message' or m.get('id') in seen_n:
+            continue
         seen_n.add(m.get('id'))
+        if m.get('time', 0) < START - 30:
+            continue
         body = (m.get('message') or '').strip()
-        if not body.startswith('cmd:'): continue
+        if not body.startswith('cmd:'):
+            continue
         cmd = body[4:].strip()
         ack(cmd, execute(cmd))
-        if cmd == 'quit': return True
+        if cmd == 'quit':
+            return True
     return False
+
 def main():
     seen = set(x['id'] for x in comments()); seen_n = set()
     name, url = shot_upload('ready')
@@ -173,8 +191,9 @@ def main():
         comment('emu ready ' + name + ' upload_failed')
     start = time.time()
     while time.time() - start < MINUTES * 60:
-        time.sleep(5)
-        if ntfy_poll(seen_n): return
+        time.sleep(2)
+        if ntfy_poll(seen_n):
+            return
         for x in comments():
             if x['id'] in seen:
                 continue
