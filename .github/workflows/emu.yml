@@ -1,0 +1,23 @@
+name: emu
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: control minutes
+        required: true
+        default: '110'
+permissions:
+  contents: write
+  issues: write
+concurrency: emu-public
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - name: run emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MINUTES: ${{ inputs.minutes }}
+        run: bash emu.sh
