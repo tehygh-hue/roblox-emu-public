@@ -99,6 +99,7 @@ def execute(cmd):
                 return 'tapped ' + n[0] + ' ' + str(x) + ',' + str(y)
         return 'taptext_not_found ' + want
     if c in ('typeuser','typepass'): v=os.environ.get('ROBLOX_USERNAME' if c=='typeuser' else 'ROBLOX_PASSWORD',''); run('adb','shell','input','text',shlex.quote(v.replace(' ','%s'))) if v else None; return ('typed_'+c) if v else ('no_secret_'+c)
+    if c in ('typeuser','typepass'): v=os.environ.get('ROBLOX_USERNAME' if c=='typeuser' else 'ROBLOX_PASSWORD',''); run('adb','shell','input','text',shlex.quote(v.replace(' ','%s'))) if v else None; return ('typed_'+c) if v else ('no_secret_'+c)
     if c == 'text' and len(parts) > 1:
         txt = ' '.join(parts[1:]).replace(' ', '%s')
         run('adb', 'shell', 'input', 'text', txt, timeout=30); time.sleep(1); return 'typed'
