@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess, os, time, json, sys, re, shlex
+import subprocess, os, time, json, sys, re
 REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
 OWNER = REPO.split('/')[0]
 ISSUE = os.environ.get('ISSUE', '1')
@@ -98,8 +98,8 @@ def execute(cmd):
                 run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=30); time.sleep(3)
                 return 'tapped ' + n[0] + ' ' + str(x) + ',' + str(y)
         return 'taptext_not_found ' + want
-    if c in ('typeuser','typepass'): v=os.environ.get('ROBLOX_USERNAME' if c=='typeuser' else 'ROBLOX_PASSWORD',''); run('adb','shell','input','text',shlex.quote(v.replace(' ','%s'))) if v else None; return ('typed_'+c) if v else ('no_secret_'+c)
-    if c in ('typeuser','typepass'): v=os.environ.get('ROBLOX_USERNAME' if c=='typeuser' else 'ROBLOX_PASSWORD',''); run('adb','shell','input','text',shlex.quote(v.replace(' ','%s'))) if v else None; return ('typed_'+c) if v else ('no_secret_'+c)
+    if c == 'geo': return 'geo ' + run('curl','-s','--max-time','10','https://ipinfo.io/json').stdout.replace(chr(10),' ')[:300]
+    if c == 'geo': return 'geo ' + run('curl','-s','--max-time','10','https://ipinfo.io/json').stdout.replace(chr(10),' ')[:300]
     if c == 'text' and len(parts) > 1:
         txt = ' '.join(parts[1:]).replace(' ', '%s')
         run('adb', 'shell', 'input', 'text', txt, timeout=30); time.sleep(1); return 'typed'
