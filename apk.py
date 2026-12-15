@@ -33,76 +33,110 @@ def try_install(args, label):
     print('INSTALL_TRY', label, flush=True)
     run('adb', *args)
     ok = installed(); print('INSTALL_RESULT', label, ok, flush=True); return ok
-def aptoide():
-    r = run('curl', '-s', '--max-time', '30', 'https://ws75.aptoide.com/api/7/apps/search/query=roblox/limit=10')
-    try:
-        data = json.loads(r.stdout)['datalist']['list']
-    except Exception:
-        return []
-    return [app['file']['path'] for app in data if app.get('package') == 'com.roblox.client' and app.get('file', {}).get('path')]
-def collect(p, name, bases, libsrc):
-    names = entries(p)
-    print(name, 'entries', len(names), 'libs', [n for n in names if n.startswith('lib/')][:4], flush=True)
-    if 'AndroidManifest.xml' in names:
-        bases.append((version_of(p), p))
-        if any(n.startswith('lib/') and n.endswith('.so') for n in names):
-            libsrc.append(p)
-    else:
-        dest = '/tmp/x-' + name
-        os.makedirs(dest, exist_ok=True)
-        with zipfile.ZipFile(p) as z:
-            z.extractall(dest)
-        for a in glob.glob(dest + '/**/*.apk', recursive=True):
-            print(name, 'inner', a, flush=True)
-            if 'config.' not in os.path.basename(a):
-                bases.append((version_of(a), a))
-            if any(n.startswith('lib/') and n.endswith('.so') for n in entries(a)):
-                libsrc.append(a)
-def main():
-    bases = []; libsrc = []
+def collect():
+    got = []
     urls = [
-        ('https://d.apkpure.com/b/XAPK/com.roblox.client?version=latest', 'latest.xapk'),
-        ('https://d.apkpure.com/b/APK/com.roblox.client?version=latest', 'latest.apk'),
+        ('https://d.apkpure.com/b/XAPK/com.roblox.client?version=latest', 'pure.xapk'),
+        ('https://d.apkpure.com/b/XAPK/com.roblox.client?version=latest&arch=x86_64', 'pure-x64.xapk'),
+        ('https://d.apkpure.com/b/APK/com.roblox.client?version=latest', 'pure.apk'),
     ]
-    for i, u in enumerate(aptoide()):
-        urls.append((u, 'aptoide%d.apk' % i))
-    for url, name in urls:
-        p = dl(url, name)
-        if p:
-            collect(p, name, bases, libsrc)
-    bases.sort(reverse=True)
-    print('bases', bases, 'libsrc', libsrc, flush=True)
-    if bases and libsrc:
-        base = bases[0][1]
-        # prefer arm64 libs (translation works), then x86_64
-        libpath = None
-        for cand in libsrc:
-            if any(n.startswith('lib/arm64-v8a/') for n in entries(cand)):
-                libpath = cand; break
-        if not libpath:
-            libpath = libsrc[0]
-        src = zipfile.ZipFile(base); libzip = zipfile.ZipFile(libpath)
-        libnames = [n for n in libzip.namelist() if n.startswith('lib/') and n.endswith('.so')]
-        print('MERGE', base, libpath, libnames, flush=True)
-        out = zipfile.ZipFile('/tmp/merged-unsigned.apk', 'w', zipfile.ZIP_DEFLATED)
-        for item in src.infolist():
-            n = item.filename
-            if n.startswith('META-INF/') or n.startswith('lib/'):
-                continue
-            out.writestr(item, src.read(n))
-        for n in libnames:
-            out.writestr(n, libzip.read(n), compress_type=zipfile.ZIP_STORED)
-        out.close()
-        bt = sorted(glob.glob(os.environ.get('ANDROID_HOME', '') + '/build-tools/*'))[-1]
-        run(bt + '/zipalign', '-p', '-f', '4', '/tmp/merged-unsigned.apk', '/tmp/merged-aligned.apk')
-        run('keytool', '-genkeypair', '-keystore', '/tmp/debug.keystore', '-storepass', 'android', '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=Android Debug,O=Android,C=US')
-        run(bt + '/apksigner', 'sign', '--ks', '/tmp/debug.keystore', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', '/tmp/merged.apk', '/tmp/merged-aligned.apk')
-        version_of('/tmp/merged.apk')
-        if try_install(['install', '-r', '/tmp/merged.apk'], 'merged'):
-            return 0
-    for ver, base in bases:
-        if try_install(['install', '-r', base], 'base ' + base):
-            return 0
-    print('APK_INSTALL_FAILED', flush=True); return 1
+    for u, n in urls:
+        p = dl(u, n)
+        if p: got.append(p)
+    r = run('curl', '-s', '-A', UA, 'https://ws75.aptoide.com/api/7/apps/search/query=roblox/limit=20')
+    try:
+        d = json.loads(r.stdout)
+        for i, app in enumerate(d.get('datalist', {}).get('list', [])):
+            f = app.get('file', {})
+            path = f.get('path') or f.get('path_alt')
+            print('APTOIDE', i, app.get('package'), f.get('vername'), f.get('hardware', {}), flush=True)
+            if path and app.get('package') == 'com.roblox.client':
+                p = dl(path, 'aptoide-%d.apk' % i)
+                if p: got.append(p)
+    except Exception as e:
+        print('APTOIDE_FAIL', e, flush=True)
+    for page in ['https://apkcombo.com/roblox/com.roblox.client/old-versions/2.749.1425/', 'https://apkcombo.com/roblox/com.roblox.client/']:
+        r = run('curl', '-sL', '-A', UA, '-e', 'https://apkcombo.com/', page)
+        html = r.stdout
+        print('APKCOMBO_PAGE', page, len(html), flush=True)
+        found = re.findall(r'https?://[^"\'<> ]+\.(?:apk|xapk)(?:\?[^"\'<> ]*)?', html)
+        for i, u in enumerate(dict.fromkeys(found)):
+            print('APKCOMBO_URL', u[:200], flush=True)
+            p = dl(u.replace('&amp;', '&'), 'combo-%d.apk' % i)
+            if p: got.append(p)
+    return got
+def expand(got):
+    apks = []
+    for p in got:
+        ents = entries(p)
+        inner = [e for e in ents if e.endswith('.apk')]
+        if inner:
+            print('BUNDLE', p, inner, flush=True)
+            z = zipfile.ZipFile(p)
+            for e in inner:
+                out = '/tmp/' + os.path.basename(p) + '-' + os.path.basename(e)
+                with z.open(e) as src, open(out, 'wb') as dst:
+                    dst.write(src.read())
+                apks.append(out)
+        elif 'AndroidManifest.xml' in ents:
+            apks.append(p)
+    return apks
+def main():
+    got = collect()
+    apks = expand(got)
+    bases = []
+    libsrcs = []
+    for p in apks:
+        ents = entries(p)
+        libs = sorted(set(e.split('/')[1] for e in ents if e.startswith('lib/') and e.endswith('.so')))
+        print('CAND', p, 'libs', libs, flush=True)
+        if libs:
+            libsrcs.append((p, libs))
+        if 'classes.dex' in ents or any(e.startswith('classes') and e.endswith('.dex') for e in ents):
+            bases.append(p)
+    if not bases:
+        print('NO_BASE', flush=True); return 1
+    base = max(bases, key=version_of)
+    print('BASE', base, flush=True)
+    pref = ['x86_64', 'arm64-v8a', 'armeabi-v7a', 'x86']
+    libsrc = None
+    for abi in pref:
+        cands = [p for p, libs in libsrcs if abi in libs]
+        if cands:
+            libsrc = max(cands, key=version_of)
+            print('LIBSRC', libsrc, 'abi', abi, flush=True)
+            break
+    if libsrc and libsrc != base:
+        try:
+            merged = '/tmp/merged-unsigned.apk'
+            zb = zipfile.ZipFile(base); zl = zipfile.ZipFile(libsrc)
+            libnames = [e for e in zl.namelist() if e.startswith('lib/') and e.endswith('.so')]
+            with zipfile.ZipFile(merged, 'w', zipfile.ZIP_DEFLATED) as out:
+                for e in zb.namelist():
+                    if e.startswith('META-INF/'):
+                        continue
+                    if e.startswith('lib/'):
+                        continue
+                    out.writestr(e, zb.read(e))
+                for e in libnames:
+                    out.writestr(e, zl.read(e))
+            bt = sorted(glob.glob(os.environ.get('ANDROID_HOME', '') + '/build-tools/*'))[-1]
+            run(bt + '/zipalign', '-f', '4', merged, '/tmp/merged-aligned.apk')
+            ks = '/tmp/debug.keystore'
+            if not os.path.exists(ks):
+                run('keytool', '-genkeypair', '-v', '-keystore', ks, '-storepass', 'android', '-keypass', 'android', '-alias', 'androiddebugkey', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=Android Debug,O=Android,C=US')
+            run(bt + '/apksigner', 'sign', '--ks', ks, '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', '/tmp/merged.apk', '/tmp/merged-aligned.apk')
+            if os.path.exists('/tmp/merged.apk'):
+                version_of('/tmp/merged.apk')
+                if try_install(['install', '-r', '/tmp/merged.apk'], 'merged'):
+                    return 0
+        except Exception as e:
+            print('MERGE_FAIL', e, flush=True)
+    if libsrc and try_install(['install', '-r', libsrc], 'libsrc'):
+        return 0
+    if try_install(['install', '-r', base], 'base'):
+        return 0
+    print('ALL_INSTALL_FAIL', flush=True)
+    return 1
 if __name__ == '__main__':
-    sys.exit(main())
+    raise SystemExit(main())
