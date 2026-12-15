@@ -22,7 +22,7 @@ def geo():
     r = run('curl', '-s', '--max-time', '8', 'http://ip-api.com/json')
     try:
         d = json.loads(r.stdout)
-        return d.get('countryCode', ''), d.get('city', ''), d.get('query', '')
+        return d.get('countryCode', ''), d.get('city', '') + '/' + d.get('regionName', ''), d.get('query', '')
     except Exception:
         return '', '', r.stdout[:100]
 def main():
@@ -55,7 +55,7 @@ def main():
         time.sleep(16)
         cc, city, ip = geo()
         print('try', i, row[0], cc, city, ip, flush=True)
-        if cc == 'KR' and city == 'Seoul':
+        if cc == 'KR' and 'Seoul' in city:
             print('SEOUL-OK', ip, flush=True)
             return 0
         if cc == 'KR' and fallback is None:
@@ -64,12 +64,13 @@ def main():
         row, cfg = fallback
         with open('/tmp/vpn.ovpn', 'w') as f:
             f.write(cfg)
-        run('sudo', 'pkill', 'openvpn'); time.sleep(2)
+        run('sudo', 'pkill', 'openvpn')
+        time.sleep(2)
         subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/openvpn.log'])
         time.sleep(16)
         print('KR-FALLBACK', geo(), flush=True)
         return 0
-    print('VPN_FAILED', geo(), flush=True)
+    print('VPN-FAIL', geo(), flush=True)
     return 1
 if __name__ == '__main__':
     raise SystemExit(main())
