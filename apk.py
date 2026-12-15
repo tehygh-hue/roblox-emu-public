@@ -1,84 +1,79 @@
 #!/usr/bin/env python3
-import subprocess, os, zipfile, glob, sys
+import subprocess, os, zipfile, glob, sys, json
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36'
 def run(*a):
     r = subprocess.run(a, capture_output=True, text=True)
-    print(' '.join(a), '->', r.returncode, (r.stdout + r.stderr)[-500:], flush=True)
+    print(' '.join(a), '->', r.returncode, (r.stdout + r.stderr)[-600:], flush=True)
     return r
 def dl(url, name):
     p = '/tmp/' + name
     r = run('curl', '-fsSL', '-A', UA, '-o', p, url)
     if r.returncode != 0 or not os.path.exists(p) or os.path.getsize(p) < 1000000:
-        print('DL_FAIL', name, os.path.getsize(p) if os.path.exists(p) else 0, flush=True)
-        return None
-    print('DL_OK', name, os.path.getsize(p), flush=True)
-    return p
+        print('DL_FAIL', name, flush=True); return None
+    print('DL_OK', name, os.path.getsize(p), flush=True); return p
 def entries(p):
     try:
         return zipfile.ZipFile(p).namelist()
-    except Exception as e:
-        print('ZIP_FAIL', p, e, flush=True)
+    except Exception:
         return []
-def libs(p):
-    return [n for n in entries(p) if n.startswith('lib/') and n.endswith('.so')]
 def installed():
     r = subprocess.run(['adb', 'shell', 'pm', 'list', 'packages'], capture_output=True, text=True)
     return 'com.roblox.client' in r.stdout
 def try_install(args, label):
-    print('INSTALL_TRY', label, args, flush=True)
-    r = run('adb', *args)
-    ok = installed()
-    print('INSTALL_RESULT', label, ok, flush=True)
-    return ok
-def extract(p, dest):
-    os.makedirs(dest, exist_ok=True)
-    with zipfile.ZipFile(p) as z:
-        z.extractall(dest)
-    return glob.glob(dest + '/**/*.apk', recursive=True)
+    run('adb', 'uninstall', 'com.roblox.client')
+    print('INSTALL_TRY', label, flush=True)
+    run('adb', *args)
+    ok = installed(); print('INSTALL_RESULT', label, ok, flush=True); return ok
+def aptoide():
+    r = run('curl', '-s', '--max-time', '30', 'https://ws75.aptoide.com/api/7/apps/search/query=roblox/limit=10')
+    try:
+        data = json.loads(r.stdout)['datalist']['list']
+    except Exception as e:
+        print('APTOIDE_FAIL', e, r.stdout[:200], flush=True); return []
+    out = []
+    for app in data:
+        if app.get('package') == 'com.roblox.client':
+            print('APTOIDE', app.get('vername'), app.get('file', {}).get('path'), flush=True)
+            out.append(app.get('file', {}).get('path'))
+    return [u for u in out if u]
 def main():
-    cands = []
     urls = [
         ('https://d.apkpure.com/b/XAPK/com.roblox.client?version=latest', 'latest.xapk'),
         ('https://d.apkpure.com/b/APK/com.roblox.client?version=latest', 'latest.apk'),
-        ('https://d.apkpure.com/b/APK/com.roblox.client?version=2.749.1427', 'old.apk'),
-        ('https://d.apkpure.com/b/XAPK/com.roblox.client?version=2.749.1427', 'old.xapk'),
     ]
+    for i, u in enumerate(aptoide()):
+        urls.append((u, 'aptoide%d.apk' % i))
+    bases = []; libsrc = []
     for url, name in urls:
         p = dl(url, name)
-        if p:
-            cands.append(p)
-            print(name, 'entries', len(entries(p)), 'libs', libs(p)[:5], flush=True)
-    bases = []
-    libsrc = []
-    for p in cands:
+        if not p:
+            continue
         names = entries(p)
+        print(name, 'entries', len(names), 'libs', [n for n in names if n.startswith('lib/')][:4], flush=True)
         if 'AndroidManifest.xml' in names:
             bases.append(p)
             if any(n.startswith('lib/x86_64/') for n in names):
                 libsrc.append(p)
-                if try_install(['install', '-r', p], 'direct ' + p):
+                if try_install(['install', '-r', p], 'direct ' + name):
                     return 0
         else:
-            apks = extract(p, '/tmp/x-' + os.path.basename(p))
-            print(p, 'inner apks', apks, flush=True)
-            base = [a for a in apks if os.path.basename(a) == 'base.apk']
-            x86 = [a for a in apks if 'x86_64' in os.path.basename(a)]
-            others = [a for a in apks if a not in base and 'arm' not in os.path.basename(a)]
+            dest = '/tmp/x-' + name
+            os.makedirs(dest, exist_ok=True)
+            with zipfile.ZipFile(p) as z:
+                z.extractall(dest)
+            apks = glob.glob(dest + '/**/*.apk', recursive=True)
+            print(name, 'inner', apks, flush=True)
             for a in apks:
+                if 'AndroidManifest.xml' in entries(a) and 'config.' not in os.path.basename(a):
+                    bases.append(a)
                 if any(n.startswith('lib/x86_64/') for n in entries(a)):
                     libsrc.append(a)
-            if base:
-                bases.append(base[0])
-                if x86:
-                    if try_install(['install-multiple', '-r'] + base + x86 + [a for a in others if a not in x86], 'split ' + p):
-                        return 0
+            if apks and try_install(['install-multiple', '-r'] + apks, 'split-all ' + name):
+                return 0
     print('bases', bases, 'libsrc', libsrc, flush=True)
     if bases and libsrc:
-        base = bases[0]
-        src = zipfile.ZipFile(base)
-        libzip = zipfile.ZipFile(libsrc[0])
+        base = bases[0]; src = zipfile.ZipFile(base); libzip = zipfile.ZipFile(libsrc[0])
         libnames = [n for n in libzip.namelist() if n.startswith('lib/x86_64/') and n.endswith('.so')]
-        print('merge', base, libnames, flush=True)
         out = zipfile.ZipFile('/tmp/merged-unsigned.apk', 'w', zipfile.ZIP_DEFLATED)
         for item in src.infolist():
             n = item.filename
@@ -94,7 +89,8 @@ def main():
         run(bt + '/apksigner', 'sign', '--ks', '/tmp/debug.keystore', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', '/tmp/merged.apk', '/tmp/merged-aligned.apk')
         if try_install(['install', '-r', '/tmp/merged.apk'], 'merged'):
             return 0
-    print('APK_INSTALL_FAILED', flush=True)
-    return 1
+    if bases and try_install(['install', '-r', bases[0]], 'base-only'):
+        return 0
+    print('APK_INSTALL_FAILED', flush=True); return 1
 if __name__ == '__main__':
     sys.exit(main())
