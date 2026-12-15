@@ -105,8 +105,8 @@ def execute(cmd):
         run('adb', 'shell', 'input', 'text', txt, timeout=30); time.sleep(1); return 'typed'
     if c == 'tap' and len(parts) == 3:
         run('adb', 'shell', 'input', 'tap', parts[1], parts[2], timeout=30); time.sleep(2); return 'tapped'
-    if c == 'swipe' and len(parts) == 6:
-        run('adb', 'shell', 'input', 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5], timeout=int(parts[5])//1000+60); time.sleep(2); return 'swiped'
+    if c in ('swipe', 'hold') and len(parts) == 6:
+        run('adb', 'shell', 'input', 'draganddrop' if c == 'hold' else 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5], timeout=int(parts[5])//1000+60); time.sleep(2); return 'swiped'
     if c == 'key' and len(parts) == 2:
         run('adb', 'shell', 'input', 'keyevent', parts[1], timeout=30); time.sleep(1); return 'key'
     if c == 'wait' and len(parts) == 2:
@@ -141,7 +141,7 @@ def execute(cmd):
     return 'unknown'
 
 def ack(cmd, res):
-    if cmd.startswith('text'):
+    if cmd.startswith('noshot') or cmd.startswith('text') or os.path.exists('/tmp/noshot'):         (open('/tmp/noshot','w').close() if cmd == 'noshot on' else os.remove('/tmp/noshot') if cmd == 'noshot off' and os.path.exists('/tmp/noshot') else None); comment('ack noshot [no shot]'); return     if cmd.startswith('text') or os.path.exists('/tmp/noshot'):
         comment('ack text -> ' + res + ' [redacted, no shot]'); return
     name, url = shot_upload('after')
     if url:
