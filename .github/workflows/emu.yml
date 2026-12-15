@@ -25,6 +25,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MINUTES: ${{ inputs.minutes }}
           ISSUE: ${{ inputs.issue }}
-          ROBLOX_USERNAME: ${{ secrets.ROBLOX_USERNAME }}
-          ROBLOX_PASSWORD: ${{ secrets.ROBLOX_PASSWORD }}
         run: bash emu.sh
