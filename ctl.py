@@ -41,10 +41,10 @@ def shot_upload(label):
     if not ok:
         print('SHOT_EMPTY', name, flush=True)
         return name, ''
-    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=120)
+    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=30)
     if r.returncode != 0:
         run('gh', 'release', 'create', 'evidence', '-R', REPO, '-t', 'evidence', '-n', 'evidence', timeout=60)
-        r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=120)
+        r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=30)
     print('SHOT', name, os.path.getsize(p), r.returncode, (r.stderr or '')[-200:], flush=True)
     if r.returncode != 0:
         return name, ''
@@ -52,7 +52,7 @@ def shot_upload(label):
 
 def comments():
     out = []
-    for page in range(1, 51):
+    for page in range(3, 51):
         r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100&page=' + str(page), timeout=30)
         try:
             batch = json.loads(r.stdout)
