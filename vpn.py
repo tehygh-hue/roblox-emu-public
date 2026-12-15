@@ -69,7 +69,7 @@ def main():
     random.shuffle(rows)
     fallback = None
     seoul_noudp = None
-    for i, row in enumerate(rows[:12]):
+    for i, row in enumerate(rows[:20]):
         cfg = base64.b64decode(row[14]).decode('utf-8', 'ignore')
         cfg = cfg.replace('auth-user-pass', 'auth-user-pass /tmp/vpn-auth.txt')
         cfg += '\nscript-security 2\nup /etc/openvpn/update-resolv-conf\ndown /etc/openvpn/update-resolv-conf\n'
@@ -78,12 +78,12 @@ def main():
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
         print('try', i, row[0], proto, cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and u:
+        if cc == 'KR' and u and any(k in city for k in ('Pohang','Daegu','Busan','Ulsan','Gyeongju','Gyeongsan','Changwon','Gimhae','Yangsan','Jinju','Gumi','Andong','Yeongcheon','Gyeongbuk','Gyeongsang','Miryang','Geoje','Tongyeong','Sacheon')):
             print('SEOUL-OK', ip, flush=True)
             return 0
         if cc == 'KR' and u and fallback is None:
             fallback = (row, cfg)
-        if cc == 'KR' and 'Seoul' in city and seoul_noudp is None:
+        if cc == 'KR' and any(k in city for k in ('Pohang','Daegu','Busan','Ulsan','Gyeongju','Gyeongsan','Changwon','Gimhae','Yangsan','Jinju','Gumi','Andong','Yeongcheon','Gyeongbuk','Gyeongsang')) and seoul_noudp is None:
             seoul_noudp = (row, cfg)
     for name, fb in [('KR-FALLBACK', fallback), ('SEOUL-NOUDP', seoul_noudp)]:
         if fb:
