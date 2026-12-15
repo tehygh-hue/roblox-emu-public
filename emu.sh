@@ -51,7 +51,7 @@ adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 adb shell svc power stayon true
-python3 apk.py; echo APK_RC=$?
+git fetch --unshallow -q; git show 32583eb:apk.py > /tmp/apk-orig.py && python3 /tmp/apk-orig.py; echo APK_RC=$?
 adb shell pm list packages | grep roblox || true
 python3 vpn.py; echo VPN_RC=$?
 curl -s --max-time 8 http://ip-api.com/json; echo
