@@ -4,69 +4,127 @@ REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
 OWNER = REPO.split('/')[0]
 ISSUE = os.environ.get('ISSUE', '1')
 MINUTES = int(os.environ.get('MINUTES', '110'))
-def run(*a):
-    return subprocess.run(a, capture_output=True, text=True)
-def comment(msg):
-    run('gh', 'issue', 'comment', ISSUE, '-R', REPO, '-b', msg)
-def shot_upload(label):
-    name = 'shot-' + label + '-' + time.strftime('%H%M%S') + '.png'
-    p = '/tmp/' + name
-    with open(p, 'wb') as f:
-        subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f)
-    run('gh', 'release', 'create', 'evidence', '-R', REPO, '-t', 'evidence', '-n', 'evidence')
-    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber')
-    url = 'https://github.com/' + REPO + '/releases/download/evidence/' + name
-    print('SHOT', name, os.path.getsize(p) if os.path.exists(p) else 0, r.returncode, flush=True)
-    return name, url
-def comments():
-    r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100')
+
+def run(*a, timeout=60):
     try:
-        return json.loads(r.stdout)
-    except Exception:
-        print('API_FAIL', r.returncode, r.stderr[-300:], flush=True)
-        return []
+        return subprocess.run(a, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        print('TIMEOUT', a[:3], timeout, flush=True)
+        return subprocess.CompletedProcess(a, 124, e.stdout or '', 'timeout')
+    except Exception as e:
+        print('RUN_FAIL', a[:3], e, flush=True)
+        return subprocess.CompletedProcess(a, 1, '', str(e))
+
+def comment(msg):
+    for i in range(3):
+        r = run('gh', 'issue', 'comment', ISSUE, '-R', REPO, '-b', msg, timeout=30)
+        if r.returncode == 0:
+            return True
+        print('COMMENT_FAIL', i, r.returncode, (r.stderr or '')[-300:], flush=True)
+        time.sleep(3 * (i + 1))
+    return False
+
+def shot_upload(label):
+    name = 'shot-' + label + '-' + time.strftime('%H%M%S') + '-' + str(int(time.time() * 1000) % 100000) + '.png'
+    p = '/tmp/' + name
+    ok = False
+    for i in range(2):
+        try:
+            with open(p, 'wb') as f:
+                subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=30)
+        except Exception as e:
+            print('SCREENCAP_FAIL', i, e, flush=True)
+        if os.path.exists(p) and os.path.getsize(p) > 0:
+            ok = True
+            break
+        time.sleep(2)
+    if not ok:
+        print('SHOT_EMPTY', name, flush=True)
+        return name, ''
+    r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=120)
+    if r.returncode != 0:
+        run('gh', 'release', 'create', 'evidence', '-R', REPO, '-t', 'evidence', '-n', 'evidence', timeout=60)
+        r = run('gh', 'release', 'upload', 'evidence', p, '-R', REPO, '--clobber', timeout=120)
+    print('SHOT', name, os.path.getsize(p), r.returncode, (r.stderr or '')[-200:], flush=True)
+    if r.returncode != 0:
+        return name, ''
+    return name, 'https://github.com/' + REPO + '/releases/download/evidence/' + name
+
+def comments():
+    out = []
+    for page in range(1, 51):
+        r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100&page=' + str(page), timeout=30)
+        try:
+            batch = json.loads(r.stdout)
+        except Exception:
+            print('API_FAIL', page, r.returncode, (r.stderr or '')[-300:], flush=True)
+            break
+        if not isinstance(batch, list) or not batch:
+            break
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+    return out
+
 def execute(cmd):
     parts = cmd.split()
     if not parts:
         return 'empty'
     c = parts[0]
     if c == 'tap' and len(parts) == 3:
-        run('adb', 'shell', 'input', 'tap', parts[1], parts[2]); time.sleep(2); return 'tapped'
+        run('adb', 'shell', 'input', 'tap', parts[1], parts[2], timeout=30); time.sleep(2); return 'tapped'
     if c == 'swipe' and len(parts) == 6:
-        run('adb', 'shell', 'input', 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5]); time.sleep(2); return 'swiped'
+        run('adb', 'shell', 'input', 'swipe', parts[1], parts[2], parts[3], parts[4], parts[5], timeout=30); time.sleep(2); return 'swiped'
     if c == 'key' and len(parts) == 2:
-        run('adb', 'shell', 'input', 'keyevent', parts[1]); time.sleep(1); return 'key'
+        run('adb', 'shell', 'input', 'keyevent', parts[1], timeout=30); time.sleep(1); return 'key'
     if c == 'wait' and len(parts) == 2:
         time.sleep(min(int(parts[1]), 300)); return 'waited'
     if c == 'shot':
         return 'shot'
     if c == 'launch':
-        run('adb', 'shell', 'monkey', '-p', 'com.roblox.client', '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(20); return 'launched'
+        run('adb', 'shell', 'monkey', '-p', 'com.roblox.client', '-c', 'android.intent.category.LAUNCHER', '1', timeout=60); time.sleep(20); return 'launched'
     if c == 'deeplink' and len(parts) == 2 and parts[1].isdigit():
-        run('adb', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'roblox://placeId=' + parts[1]); time.sleep(5); return 'deeplinked'
+        run('adb', 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'roblox://placeId=' + parts[1], timeout=60); time.sleep(5); return 'deeplinked'
     if c == 'vpn':
-        r = subprocess.run([sys.executable, 'vpn.py'], capture_output=True, text=True, timeout=900)
+        try:
+            r = subprocess.run([sys.executable, 'vpn.py'], capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            return 'vpn timeout'
         print(r.stdout[-2000:], r.stderr[-500:], flush=True)
         tail = ' | '.join(r.stdout.strip().splitlines()[-3:])
         return 'vpn rc=' + str(r.returncode) + ' ' + tail[:300]
     if c == 'killvpn':
-        run('sudo', 'pkill', 'openvpn'); time.sleep(3); return 'vpn killed'
+        run('sudo', 'pkill', 'openvpn', timeout=30); time.sleep(3); return 'vpn killed'
     if c == 'playtest':
         tag = parts[1] if len(parts) > 1 else 'recheck4'
         games = parts[2] if len(parts) > 2 else ''
-        r = subprocess.run([sys.executable, 'playtest.py', tag, games], capture_output=True, text=True, timeout=3600)
+        try:
+            r = subprocess.run([sys.executable, 'playtest.py', tag, games], capture_output=True, text=True, timeout=3600)
+        except subprocess.TimeoutExpired:
+            return 'playtest timeout'
         print(r.stdout[-3000:], r.stderr[-1000:], flush=True)
         return 'playtest rc=' + str(r.returncode)
     if c == 'quit':
         return 'quit'
     return 'unknown'
+
+def ack(cmd, res):
+    name, url = shot_upload('after')
+    if url:
+        comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' ' + url + '\n\n![shot](' + url + ')')
+    else:
+        comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' upload_failed')
+
 def main():
     seen = set(x['id'] for x in comments())
     name, url = shot_upload('ready')
-    comment('emu ready ' + name + ' ' + url + '\n\n![ready](' + url + ')')
+    if url:
+        comment('emu ready ' + name + ' ' + url + '\n\n![ready](' + url + ')')
+    else:
+        comment('emu ready ' + name + ' upload_failed')
     start = time.time()
     while time.time() - start < MINUTES * 60:
-        time.sleep(10)
+        time.sleep(5)
         for x in comments():
             if x['id'] in seen:
                 continue
@@ -78,13 +136,15 @@ def main():
                 continue
             cmd = body[4:].strip()
             print('CMD', cmd, flush=True)
+            if cmd.split()[:1] in (['playtest'], ['vpn']):
+                comment('ack ' + cmd + ' -> started')
             try:
                 res = execute(cmd)
             except Exception as e:
                 res = 'error ' + str(e)
-            name, url = shot_upload('after')
-            comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' ' + url + '\n\n![shot](' + url + ')')
+            ack(cmd, res)
             if res == 'quit':
                 return
+
 if __name__ == '__main__':
     main()
