@@ -84,7 +84,7 @@ def merge_install(base, libsrc, abi):
     try:
         merged = '/tmp/merged-unsigned.apk'
         zb = zipfile.ZipFile(base); zl = zipfile.ZipFile(libsrc)
-        libnames = [e for e in zl.namelist() if e.startswith('lib/' + abi + '/') and e.endswith('.so')]
+        libnames = [e for e in zl.namelist() if e.startswith('lib/') and e.endswith('.so')]
         with zipfile.ZipFile(merged, 'w') as out:
             for info in zb.infolist():
                 e = info.filename
