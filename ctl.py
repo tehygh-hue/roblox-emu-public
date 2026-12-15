@@ -141,14 +141,31 @@ def execute(cmd):
     return 'unknown'
 
 def ack(cmd, res):
+    if cmd.startswith('text'):
+        comment('ack text -> ' + res + ' [redacted, no shot]'); return
     name, url = shot_upload('after')
     if url:
         comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' ' + url + '\n\n![shot](' + url + ')')
     else:
         comment('ack ' + cmd + ' -> ' + res + ' ' + name + ' upload_failed')
 
+def ntfy_poll(seen_n):
+    topic = os.environ.get('NTFY_TOPIC','')
+    if not topic: return False
+    out = run('curl','-s','--max-time','10','https://ntfy.sh/'+topic+'/json?poll=1&since=30m', timeout=20).stdout
+    for line in out.splitlines():
+        try: m = json.loads(line)
+        except Exception: continue
+        if m.get('event') != 'message' or m.get('id') in seen_n: continue
+        seen_n.add(m.get('id'))
+        body = (m.get('message') or '').strip()
+        if not body.startswith('cmd:'): continue
+        cmd = body[4:].strip()
+        ack(cmd, execute(cmd))
+        if cmd == 'quit': return True
+    return False
 def main():
-    seen = set(x['id'] for x in comments())
+    seen = set(x['id'] for x in comments()); seen_n = set()
     name, url = shot_upload('ready')
     if url:
         comment('emu ready ' + name + ' ' + url + '\n\n![ready](' + url + ')')
@@ -157,6 +174,7 @@ def main():
     start = time.time()
     while time.time() - start < MINUTES * 60:
         time.sleep(5)
+        if ntfy_poll(seen_n): return
         for x in comments():
             if x['id'] in seen:
                 continue
