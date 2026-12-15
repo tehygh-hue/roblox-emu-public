@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess, os, time, json, sys
+import subprocess, os, time, json, sys, re
 REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
 OWNER = REPO.split('/')[0]
 ISSUE = os.environ.get('ISSUE', '1')
@@ -66,11 +66,41 @@ def comments():
             break
     return out
 
+def ui_nodes():
+    run('adb', 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml', timeout=60)
+    r = run('adb', 'shell', 'cat', '/sdcard/ui.xml', timeout=30)
+    nodes = []
+    for m in re.finditer(r'text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', r.stdout or ''):
+        label = m.group(1) or m.group(2)
+        if label:
+            nodes.append((label, int(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6))))
+    return nodes
+
 def execute(cmd):
     parts = cmd.split()
     if not parts:
         return 'empty'
     c = parts[0]
+    if c == 'info':
+        a = run('adb', 'shell', 'wm', 'size', timeout=30).stdout.strip()
+        b = run('adb', 'shell', 'wm', 'density', timeout=30).stdout.strip()
+        d = run('adb', 'shell', 'dumpsys', 'window', 'windows', timeout=30).stdout
+        focus = [x.strip() for x in d.splitlines() if 'mCurrentFocus' in x or 'mFocusedApp' in x]
+        return (a + ' ' + b + ' ' + ' | '.join(focus))[:400]
+    if c == 'ui':
+        nodes = ui_nodes()
+        return 'ui ' + ' ; '.join(n[0] + '@' + str((n[1] + n[3]) // 2) + ',' + str((n[2] + n[4]) // 2) for n in nodes[:40])[:1500]
+    if c == 'taptext' and len(parts) > 1:
+        want = ' '.join(parts[1:]).lower()
+        for n in ui_nodes():
+            if want in n[0].lower():
+                x, y = (n[1] + n[3]) // 2, (n[2] + n[4]) // 2
+                run('adb', 'shell', 'input', 'tap', str(x), str(y), timeout=30); time.sleep(3)
+                return 'tapped ' + n[0] + ' ' + str(x) + ',' + str(y)
+        return 'taptext_not_found ' + want
+    if c == 'text' and len(parts) > 1:
+        txt = ' '.join(parts[1:]).replace(' ', '%s')
+        run('adb', 'shell', 'input', 'text', txt, timeout=30); time.sleep(1); return 'typed'
     if c == 'tap' and len(parts) == 3:
         run('adb', 'shell', 'input', 'tap', parts[1], parts[2], timeout=30); time.sleep(2); return 'tapped'
     if c == 'swipe' and len(parts) == 6:
