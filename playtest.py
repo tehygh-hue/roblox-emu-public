@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 import subprocess, time, os, sys, glob
 VER = sys.argv[1] if len(sys.argv) > 1 else 'recheck4'
-ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else None
+ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 and sys.argv[2] else None
 REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
+ISSUE = os.environ.get('ISSUE', '1')
 REL = 'evidence'
 GAMES = [
- ('nest-raider', '90582796678569'),
- ('brew-rush', '73005504369760'),
- ('relic-restore', '87756453111584'),
- ('echo-catch', '137967216569940'),
+    ('nest-raider', '90582796678569'),
+    ('brew-rush', '73005504369760'),
+    ('relic-restore', '87756453111584'),
+    ('echo-catch', '137967216569940'),
 ]
 def sh(*a, **k):
     return subprocess.run(a, capture_output=True, text=True, **k)
@@ -29,59 +30,58 @@ def upload(files):
     r = sh('gh', 'release', 'upload', REL, *files, '-R', REPO, '--clobber')
     print('upload', [os.path.basename(f) for f in files], r.returncode, r.stderr[-300:], flush=True)
 def comment(msg):
-    sh('gh', 'issue', 'comment', '1', '-R', REPO, '-b', msg)
+    sh('gh', 'issue', 'comment', ISSUE, '-R', REPO, '-b', msg)
 def steps(name):
     s = []
-    s += [('w', 40), ('p', 'enter'), ('w', 25), ('p', 'enter2')]
-    s += [('t', 640, 600), ('w', 3), ('p', 'start'), ('w', 4)]
-    s += [('sw', 200, 580, 200, 430, 3500), ('p', 'move'), ('w', 3)]
-    s += [('t', 1150, 560), ('w', 2), ('t', 1150, 560), ('w', 2)]
-    s += [('sw', 900, 360, 500, 360, 500), ('w', 2), ('p', 'cam')]
-    s += [('sw', 200, 580, 200, 430, 3500), ('p', 'move2'), ('w', 3)]
-    s += [('t', 1050, 620), ('w', 2), ('t', 950, 620), ('w', 2), ('p', 'act')]
-    s += [('sw', 200, 580, 320, 470, 3000), ('p', 'move3'), ('w', 3)]
-    s += [('t', 1150, 560), ('w', 2), ('t', 640, 500), ('w', 3), ('p', 'late')]
-    s += [('sw', 200, 580, 200, 430, 3500), ('w', 4), ('p', 'end')]
+    s += [('w', 60), ('p', 'enter'), ('w', 30), ('p', 'enter2')]
+    s += [('t', 640, 500), ('w', 6), ('p', 'start')]
+    s += [('s', 200, 580, 200, 430, 900), ('w', 3), ('p', 'move')]
+    s += [('s', 900, 300, 700, 300, 500), ('w', 3), ('p', 'cam')]
+    s += [('s', 200, 580, 200, 430, 900), ('w', 3), ('p', 'move2')]
+    s += [('t', 1150, 560), ('w', 4), ('p', 'act')]
+    s += [('s', 200, 580, 260, 430, 900), ('w', 3), ('p', 'move3')]
+    s += [('t', 1150, 560), ('w', 20), ('p', 'late')]
+    s += [('s', 200, 580, 200, 430, 1200), ('w', 5), ('p', 'end')]
     return s
-def play(name, pid):
-    print('PLAY', name, pid, flush=True)
-    comment('playtest start ' + name + ' ' + VER)
-    adb('shell', 'am', 'force-stop', 'com.roblox.client')
-    time.sleep(2)
-    adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'roblox://placeId=' + pid)
-    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--size', '1280x720', '--bit-rate', '2000000', '--time-limit', '175', '/sdcard/rec.mp4'])
-    shots = []
-    for st in steps(name):
-        if st[0] == 'w':
-            time.sleep(st[1])
-        elif st[0] == 't':
-            tap(st[1], st[2])
-        elif st[0] == 'sw':
-            swipe(st[1], st[2], st[3], st[4], st[5])
-        elif st[0] == 'p':
-            p = '/tmp/%s-%s-%s.png' % (name, VER, st[1])
-            shot(p); shots.append(p)
-            print('shot', p, os.path.getsize(p) if os.path.exists(p) else 0, flush=True)
-    try:
-        rec.wait(timeout=30)
-    except Exception:
-        rec.kill()
-    vid = '/tmp/%s-%s.mp4' % (name, VER)
-    adb('pull', '/sdcard/rec.mp4', vid)
-    sheet = '/tmp/%s-%s-sheet.jpg' % (name, VER)
-    if shots:
-        lst = '/tmp/%s-list.txt' % name
-        with open(lst, 'w') as f:
-            for p in shots:
-                f.write("file '%s'\n" % p)
-        sh('ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', 'scale=426:240,tile=3x4', '-frames:v', '1', sheet)
-    upload(shots + [vid, sheet])
-    comment('playtest done ' + name + ' ' + VER + ' video=' + os.path.basename(vid) + ' sheet=' + os.path.basename(sheet))
 def main():
+    os.makedirs('/tmp/pt', exist_ok=True)
     for name, pid in GAMES:
         if ONLY and name not in ONLY:
             continue
-        play(name, pid)
-    comment('playtest ALL DONE ' + VER)
+        print('GAME', name, pid, flush=True)
+        comment('playtest ' + VER + ' start ' + name)
+        adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'roblox://placeId=' + pid)
+        rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '260', '/sdcard/pt.mp4'])
+        shots = []
+        for st in steps(name):
+            if st[0] == 'w':
+                time.sleep(st[1])
+            elif st[0] == 't':
+                tap(st[1], st[2])
+            elif st[0] == 's':
+                swipe(st[1], st[2], st[3], st[4], st[5])
+            elif st[0] == 'p':
+                p = '/tmp/pt/' + name + '-' + VER + '-' + st[1] + '.png'
+                shot(p); shots.append(p)
+                print('shot', p, flush=True)
+        try:
+            rec.wait(timeout=90)
+        except Exception:
+            rec.kill()
+        video = '/tmp/pt/' + name + '-' + VER + '.mp4'
+        adb('pull', '/sdcard/pt.mp4', video)
+        sheet = '/tmp/pt/' + name + '-' + VER + '-sheet.jpg'
+        inputs = []
+        for p in shots:
+            inputs += ['-i', p]
+        n = len(shots)
+        fc = ''.join('[%d:v]scale=480:-1[v%d];' % (i, i) for i in range(n))
+        fc += ''.join('[v%d]' % i for i in range(n)) + 'xstack=inputs=%d:grid=3x3[v]' % n
+        sh('ffmpeg', '-y', *inputs, '-filter_complex', fc, '-map', '[v]', '-frames:v', '1', sheet)
+        upload([video, sheet] + shots)
+        url = 'https://github.com/' + REPO + '/releases/download/' + REL + '/' + name + '-' + VER + '-sheet.jpg'
+        comment('playtest ' + VER + ' done ' + name + ' ' + name + '-' + VER + '.mp4\n\n![' + name + '](' + url + ')')
+        adb('shell', 'input', 'keyevent', '4')
+        time.sleep(5)
 if __name__ == '__main__':
     main()
