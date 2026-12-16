@@ -8,53 +8,45 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Get arm64 Roblox APK
+      - name: Get arm64 Roblox APK via Uptodown
         run: |
           python3 - <<'PY'
           import re, subprocess, os, zipfile, shutil, sys
-          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          UA='Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
           def get(url,out,ref=None):
               cmd=['curl','-L','-A',UA,'-o',out]
               if ref: cmd+=['-e',ref]
-              cmd.append(url); print('GET',url,flush=True)
-              subprocess.run(cmd)
+              cmd.append(url); print('GET',url,flush=True); subprocess.run(cmd)
               print(out, os.path.getsize(out) if os.path.exists(out) else 0)
           def names(p):
               try: return zipfile.ZipFile(p).namelist()
               except Exception as e: print('zip err',e); return []
-          def is_arm64(p):
-              ns=names(p); print(ns[:20])
-              return any('arm64' in n for n in ns)
           subprocess.run(['curl','-L','-o','APKEditor.jar','https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar'])
           def finish(p):
-              ns=names(p)
+              ns=names(p); print(ns[:20])
               if any(n.endswith('.apk') for n in ns) and 'AndroidManifest.xml' not in ns:
                   subprocess.run(['java','-jar','APKEditor.jar','m','-i',p,'-o','roblox.apk'])
-              else:
-                  shutil.copy(p,'roblox.apk')
-              print('final',os.path.getsize('roblox.apk'))
-              sys.exit(0)
-          for q in ['version=latest&arch=arm64-v8a','version=latest&architecture=arm64-v8a','version=2.750.2046','version=2.749.1427']:
-              get(f'https://d.apkpure.com/b/XAPK/com.roblox.client?{q}','cand.bin')
-              if os.path.exists('cand.bin') and os.path.getsize('cand.bin')>100000000 and is_arm64('cand.bin'): finish('cand.bin')
-          pages=['https://roblox.en.uptodown.com/android/download','https://apkfab.com/roblox/com.roblox.client/download','https://www.apksfree.com/roblox/com.roblox.client/','https://apkdl.in/app/details?id=com.roblox.client','https://androidapksfree.com/roblox/com.roblox.client/','https://apk.support/app/com.roblox.client','https://apkpure.com/roblox-android-gl/com.roblox.client/download','https://apkcombo.com/roblox/com.roblox.client/download/apk']
+              else: shutil.copy(p,'roblox.apk')
+              print('final',os.path.getsize('roblox.apk')); sys.exit(0)
+          pages=['https://roblox.en.uptodown.com/android/download','https://roblox.en.uptodown.com/android','https://roblox.en.uptodown.com/android/versions']
+          seen=set()
           for page in pages:
               get(page,'page.html')
-              if not os.path.exists('page.html'): continue
               html=open('page.html',encoding='utf-8',errors='ignore').read()
-              print(page,'bytes',len(html))
-              cands=[]
-              for m in re.findall(r'https?://[^"\'<> ]+',html):
-                  m=m.replace('\\/','/').replace('&amp;','&')
-                  if any(k in m for k in ['uptodown','apkfab','apkpure','apkcombo','dlapk','.apk','.xapk','download']) and m not in cands:
-                      cands.append(m)
-              for c in cands[:40]: print('CAND',c)
-              for c in cands:
-                  if any(k in c for k in ['dw.uptodown','d.apkpure','dlapk','.apk','.xapk']):
-                      get(c,'cand.bin',page)
-                      if os.path.exists('cand.bin') and os.path.getsize('cand.bin')>100000000 and is_arm64('cand.bin'): finish('cand.bin')
-          print('NO ARM64 SOURCE')
-          sys.exit(1)
+              print(page,len(html))
+              for pat in [r'dw\.uptodown\.com[^"\'<> ]*',r'data-url="([^"]+)"',r'https?://[^"\'<> ]*uptodown[^"\'<> ]*']:
+                  for m in re.findall(pat,html):
+                      print('TOK',m[:300])
+              urls=set()
+              for m in re.findall(r'https?://dw\.uptodown\.com/[^"\'<> ]+',html): urls.add(m.replace('&amp;','&'))
+              for m in re.findall(r'data-url="(https?://[^"]+)"',html): urls.add(m.replace('&amp;','&'))
+              for u in urls:
+                  if u in seen: continue
+                  seen.add(u); get(u,'cand.bin',page)
+                  if os.path.exists('cand.bin') and os.path.getsize('cand.bin')>100000000:
+                      ns=names('cand.bin'); print(ns[:20])
+                      if any('arm64' in n for n in ns): finish('cand.bin')
+          print('NO ARM64'); sys.exit(1)
           PY
       - name: Publish release asset
         env:
