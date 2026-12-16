@@ -12,35 +12,40 @@ def names(p):
 run(['curl','-L','-o','apkeep','https://github.com/EFForg/apkeep/releases/download/1.1.0/apkeep-x86_64-unknown-linux-gnu'])
 os.chmod('apkeep', 0o755)
 run(['curl','-L','-o','APKEditor.jar','https://github.com/REAndroid/APKEditor/releases/download/V1.4.9/APKEditor-1.4.9.jar'])
+for arch in ['arm64-v8a','universal']:
+    shutil.rmtree('out', ignore_errors=True)
+    os.makedirs('out', exist_ok=True)
+    r = run(['./apkeep','-a','com.roblox.client','-d','apk-pure','-o','acknowledge_dangers=true,arch='+arch,'out'])
+    print(arch, r.stdout, r.stderr, 'exit', r.returncode)
+    for root, dirs, files in os.walk('out'):
+        for f in files:
+            print(os.path.join(root,f), os.path.getsize(os.path.join(root,f)), names(os.path.join(root,f))[:30])
 shutil.rmtree('out', ignore_errors=True)
 os.makedirs('out', exist_ok=True)
 r = run(['./apkeep','-a','com.roblox.client','-d','apk-pure','-o','acknowledge_dangers=true,arch=arm64-v8a','out'])
-print(r.stdout, r.stderr, 'exit', r.returncode)
+print(r.stdout, r.stderr)
 for root, dirs, files in os.walk('out'):
     for f in files:
         p = os.path.join(root, f)
-        print(p, os.path.getsize(p), names(p)[:30])
         if os.path.getsize(p) < 50000000:
             continue
-        shutil.copy(p, 'roblox.zip')
         m = run(['java','-jar','APKEditor.jar','m','-i',p,'-o','roblox.apk'])
         print(m.stdout[-500:], m.stderr[-500:])
+        with zipfile.ZipFile('bundle.zip','w',zipfile.ZIP_STORED) as z:
+            z.write('roblox.apk')
+        zin = zipfile.ZipFile(p)
+        with zipfile.ZipFile('splits.zip','w',zipfile.ZIP_STORED) as z:
+            for n in zin.namelist():
+                if n.endswith('.apk'):
+                    z.writestr(n, zin.read(n))
         binname = 'rbx'+uuid.uuid4().hex[:16]
-        for fn in ['roblox.apk','roblox.zip']:
-            if not os.path.exists(fn):
-                continue
+        for fn in ['roblox.apk','bundle.zip','splits.zip']:
             print(fn, os.path.getsize(fn))
-            cmds = [
-                ('LITTER', ['curl','-s','-A',UA,'-F','reqtype=fileupload','-F','time=72h','-F','fileToUpload=@'+fn,'https://litterbox.catbox.moe/resources/internals/api.php']),
-                ('TMPFILES', ['curl','-s','-A',UA,'-F','file=@'+fn,'https://tmpfiles.org/api/v1/upload']),
-                ('GOFILE', ['curl','-s','-A',UA,'-F','file=@'+fn,'https://upload.gofile.io/uploadfile']),
-                ('FILEBIN', ['curl','-s','-A',UA,'-T',fn,'https://filebin.net/'+binname+'/'+fn]),
-                ('TEMPSH', ['curl','-s','-A',UA,'-F','file=@'+fn,'https://temp.sh/upload']),
-                ('UGUU', ['curl','-s','-A',UA,'-F','files[]=@'+fn,'https://uguu.se/upload.php']),
-            ]
-            for label, cmd in cmds:
-                u = run(cmd)
-                print('UPLOAD', label, fn, u.stdout.strip()[:500], u.stderr.strip()[:200])
+            u = run(['curl','-s','-A',UA,'-F','file=@'+fn,'https://temp.sh/upload'])
+            print('UPLOAD TEMPSH', fn, u.stdout.strip())
+            if fn.endswith('.zip'):
+                u2 = run(['curl','-s','-A',UA,'-T',fn,'https://filebin.net/'+binname+'/'+fn])
+                print('UPLOAD FILEBIN', fn, 'https://filebin.net/'+binname+'/'+fn, u2.stdout.strip()[:200])
         sys.exit(0)
-print('NO ARM64 APK')
+print('NO APK')
 sys.exit(1)
