@@ -56,7 +56,7 @@ jobs:
           set +e; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           if [ -z "$ROBLOX_TEST_PASSWORD" ]; then echo "SECRET_MISSING" | tee loginprobe/02-login.txt; exit 0; fi
           {
-            SXY=$(/tmp/ocr loginprobe/login-0.png Sign); echo "sign_xy=$SXY"; [ -n "$SXY" ] && cliclick "c:$SXY"; sleep 6; screencapture -x loginprobe/login-form.png; echo "== OCR login form =="; /tmp/ocr loginprobe/login-form.png | head -n 60; UXY=$(/tmp/ocr loginprobe/login-form.png Username); PXY=$(/tmp/ocr loginprobe/login-form.png Password); LXY=$(/tmp/ocr loginprobe/login-form.png Log)
+            UXY=$(/tmp/ocr loginprobe/login-0.png Username); PXY=$(/tmp/ocr loginprobe/login-0.png Password); LXY=$(/tmp/ocr loginprobe/login-0.png "Log In"); [ -n "$PXY" ] && PXY="242,${PXY#*,}"
             [ -z "$UXY" ] && UXY=960,500; [ -z "$PXY" ] && PXY=960,565; [ -z "$LXY" ] && LXY=960,640
             echo "username_field=$UXY password_field=$PXY login_button=$LXY"
             to 10 cliclick "c:$UXY"; sleep 1; to 10 cliclick t:playtest48291736; echo "username_typed_rc=$?"
