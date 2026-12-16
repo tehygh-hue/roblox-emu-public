@@ -1,4 +1,4 @@
-image: Ubuntu2204
+image: Ubuntu2404
 build_script:
   - sh: python3 getapk.py && ls -lh roblox.apk
 artifacts:
