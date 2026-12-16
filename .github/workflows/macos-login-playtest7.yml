@@ -1,0 +1,129 @@
+name: macos-login-playtest7
+on:
+  workflow_dispatch:
+jobs:
+  playtest:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      ROBLOX_USERNAME: playtest48291736
+      ROBLOX_PASSWORD: ${{ secrets.ROBLOX_TEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Studio login via form or Chrome quick code, then NestRaider AUTO TEST
+        timeout-minutes: 35
+        run: |
+          set +e
+          mkdir -p out
+          ls -lh games/
+          brew install cliclick >/dev/null 2>&1; which cliclick
+          curl -L -o /tmp/RobloxStudio.dmg https://setup.rbxcdn.com/mac/RobloxStudio.dmg
+          hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -mountpoint /tmp/rsdmg
+          open /tmp/rsdmg/RobloxStudioInstaller.app
+          for i in $(seq 1 30); do [ -d /Applications/RobloxStudio.app ] && break; sleep 10; done
+          ls -ld /Applications/RobloxStudio.app
+          cat > /tmp/ocr.swift <<'SWIFT'
+          import Foundation
+          import Vision
+          import AppKit
+          let p = CommandLine.arguments[1]
+          let img = NSImage(contentsOfFile: p)!
+          var r = CGRect(origin: .zero, size: img.size)
+          let cg = img.cgImage(forProposedRect: &r, context: nil, hints: nil)!
+          let req = VNRecognizeTextRequest()
+          req.recognitionLevel = .accurate
+          try VNImageRequestHandler(cgImage: cg).perform([req])
+          for o in req.results ?? [] {
+            if let t = o.topCandidates(1).first {
+              let b = o.boundingBox
+              print("\(Int((b.origin.x + b.width/2) * img.size.width)),\(Int((1 - b.origin.y - b.height/2) * img.size.height)) \(t.string)")
+            }
+          }
+          SWIFT
+          shot() { screencapture -x "out/$1.png"; swift /tmp/ocr.swift "out/$1.png" > "out/$1.txt" 2>/dev/null; echo "== $1"; cat "out/$1.txt"; }
+          clicktext() { C=$(grep -i -m1 "$1" "out/$2.txt" | cut -d' ' -f1); if [ -n "$C" ]; then echo "click $1 at $C"; cliclick "c:$C"; return 0; else echo "not found: $1"; return 1; fi; }
+          pwlogin() {
+            L=$(grep -m1 "Log In" "out/$1.txt" | cut -d' ' -f1); LX=$(echo $L | cut -d, -f1); LY=$(echo $L | cut -d, -f2)
+            UY=$(grep -m1 "Username" "out/$1.txt" | cut -d' ' -f1 | cut -d, -f2)
+            echo "pw_login file=$1 username_field=$LX,$UY login_button=$LX,$LY"
+            cliclick "c:$LX,$UY"; sleep 1
+            osascript -e 'tell application "System Events" to keystroke "a" using command down'
+            osascript -e 'tell application "System Events" to keystroke "playtest48291736"'
+            osascript -e 'tell application "System Events" to key code 48'; sleep 1
+            osascript -e 'tell application "System Events" to keystroke (system attribute "ROBLOX_PASSWORD")'
+            shot filled_$1
+            cliclick "c:$LX,$LY"; echo "login_click_rc=$?"
+          }
+          HOME_OK=0; PW_TRIED=0; QR_SEEN=0
+          for i in $(seq 1 12); do
+            open -a /Applications/RobloxStudio.app
+            sleep 15; shot wait$i
+            if grep -qi "microphone" out/wait$i.txt; then clicktext "Allow" wait$i; sleep 2; continue; fi
+            if grep -qi "New Experience\|Recent\|Baseplate\|Open From File" out/wait$i.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; break; fi
+            if grep -q "Log In" out/wait$i.txt && grep -qi "Username" out/wait$i.txt && [ $PW_TRIED -eq 0 ]; then PW_TRIED=1; pwlogin wait$i; continue; fi
+            if grep -qi "Use another device" out/wait$i.txt; then
+              QR_SEEN=1
+              S=$(grep "Sign in" out/wait$i.txt | awk -F'[ ,]' '$2>450{print $1","$2; exit}')
+              echo "qr_signin_button=$S attempt=$i"
+              cliclick "c:$S"; sleep 1
+              osascript -e 'tell application "System Events" to key code 36'; sleep 2
+              cliclick "dc:$S"; sleep 2
+              continue
+            fi
+          done
+          echo "phase1 home_ok=$HOME_OK pw_tried=$PW_TRIED qr_seen=$QR_SEEN"
+          if [ $HOME_OK -eq 0 ]; then
+            echo CHROME_QUICK_CODE_PHASE
+            nohup "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome-profile --no-first-run --no-default-browser-check --window-size=1920,1040 --window-position=0,0 https://www.roblox.com/login >/tmp/chrome.log 2>&1 &
+            sleep 20; shot chrome_login
+            if grep -q "Log In" out/chrome_login.txt; then pwlogin chrome_login; fi
+            for i in $(seq 1 6); do sleep 15; shot chrome_after$i; grep -qi "playtest48291736\|Charts\|Home" out/chrome_after$i.txt && echo CHROME_LOGGED_IN && break; done
+            for attempt in 1 2 3 4 5 6; do
+              open -a /Applications/RobloxStudio.app; sleep 4; shot studio_code$attempt
+              if grep -qi "New Experience\|Recent\|Baseplate" out/studio_code$attempt.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; break; fi
+              CODE=$(awk '$1 ~ /^11[0-9][0-9],6/ {print $2; exit}' out/studio_code$attempt.txt)
+              echo "QUICK_CODE=$CODE attempt=$attempt"
+              [ -z "$CODE" ] && continue
+              open -a "Google Chrome"; sleep 2
+              osascript -e 'tell application "System Events" to keystroke "l" using command down'; sleep 1
+              osascript -e 'tell application "System Events" to keystroke "https://www.roblox.com/crossdevicelogin/ConfirmCode"'
+              osascript -e 'tell application "System Events" to key code 36'; sleep 8
+              shot chrome_code$attempt
+              cliclick c:1000,340; sleep 1
+              osascript -e 'tell application "System Events" to keystroke "a" using command down'
+              CODE="$CODE" osascript -e 'tell application "System Events" to keystroke (system attribute "CODE")'
+              shot chrome_code_filled$attempt
+              cliclick c:1385,340; sleep 8
+              shot chrome_code_result$attempt
+            done
+          fi
+          for i in $(seq 1 10); do open -a /Applications/RobloxStudio.app; sleep 15; shot home$i; if grep -qi "New Experience\|Recent\|Baseplate\|Open From File" out/home$i.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; break; fi; done
+          echo "home_ok=$HOME_OK"
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set position of window 1 to {0, 0}'
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set size of window 1 to {1920, 1040}'
+          sleep 3; shot home_max
+          open -a /Applications/RobloxStudio.app "$PWD/games/NestRaider.rbxlx"; echo "open_file_rc=$?"
+          EDITOR_OK=0
+          for i in $(seq 1 20); do sleep 30; shot editor$i; if grep -qi "Explorer\|Properties\|Toolbox" out/editor$i.txt; then echo EDITOR_DETECTED; EDITOR_OK=1; break; fi; done
+          echo "editor_ok=$EDITOR_OK"
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set position of window 1 to {0, 0}'
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set size of window 1 to {1920, 1040}'
+          sleep 3; shot editor_max
+          cliclick c:960,500; sleep 1
+          osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$?"
+          sleep 30; shot play0
+          CLICKED_RUN=0; CLICKED_AUTO=0; CLICKED_SET=0
+          for i in $(seq 1 16); do
+            shot play$i
+            if grep -qi "TEST PASS" out/play$i.txt; then echo AUTO_TEST_PASS_DETECTED; break; fi
+            if [ $CLICKED_RUN -eq 0 ]; then clicktext "RUN" play$i && CLICKED_RUN=1; fi
+            if [ $CLICKED_AUTO -eq 0 ]; then clicktext "AUTO TEST" play$i && CLICKED_AUTO=1; fi
+            if [ $CLICKED_SET -eq 0 ]; then clicktext "Settings" play$i && CLICKED_SET=1; fi
+            sleep 15
+          done
+          echo DONE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-login-playtest7
+          path: out/
