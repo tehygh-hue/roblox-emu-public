@@ -1,0 +1,82 @@
+name: macos-login-playtest
+on:
+  workflow_dispatch:
+jobs:
+  playtest:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      ROBLOX_USERNAME: playtest48291736
+      ROBLOX_PASSWORD: ${{ secrets.ROBLOX_TEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login then local NestRaider playtest AUTO TEST
+        timeout-minutes: 25
+        run: |
+          set +e
+          mkdir -p out
+          ls -lh games/
+          brew install cliclick >/dev/null 2>&1; which cliclick
+          curl -L -o /tmp/RobloxStudio.dmg https://setup.rbxcdn.com/mac/RobloxStudio.dmg
+          hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -mountpoint /tmp/rsdmg
+          open /tmp/rsdmg/RobloxStudioInstaller.app
+          for i in $(seq 1 30); do [ -d /Applications/RobloxStudio.app ] && break; sleep 10; done
+          ls -ld /Applications/RobloxStudio.app; sleep 45
+          cat > /tmp/ocr.swift <<'SWIFT'
+          import Foundation
+          import Vision
+          import AppKit
+          let p = CommandLine.arguments[1]
+          let img = NSImage(contentsOfFile: p)!
+          var r = CGRect(origin: .zero, size: img.size)
+          let cg = img.cgImage(forProposedRect: &r, context: nil, hints: nil)!
+          let req = VNRecognizeTextRequest()
+          req.recognitionLevel = .accurate
+          try VNImageRequestHandler(cgImage: cg).perform([req])
+          for o in req.results ?? [] {
+            if let t = o.topCandidates(1).first {
+              let b = o.boundingBox
+              print("\(Int((b.origin.x + b.width/2) * img.size.width)),\(Int((1 - b.origin.y - b.height/2) * img.size.height)) \(t.string)")
+            }
+          }
+          SWIFT
+          shot() { screencapture -x "out/$1.png"; swift /tmp/ocr.swift "out/$1.png" > "out/$1.txt" 2>/dev/null; echo "== $1"; cat "out/$1.txt"; }
+          clicktext() { C=$(grep -i -m1 "$1" "out/$2.txt" | cut -d' ' -f1); if [ -n "$C" ]; then echo "click $1 at $C"; cliclick "c:$C"; return 0; else echo "not found: $1"; return 1; fi; }
+          shot login0
+          clicktext "Allow" login0; sleep 2
+          shot login1
+          U=$(grep -m1 "Username" out/login1.txt | cut -d' ' -f1); [ -z "$U" ] && U=242,281
+          UX=$(echo $U | cut -d, -f1)
+          PY=$(grep -m1 "Password" out/login1.txt | cut -d' ' -f1 | cut -d, -f2); [ -z "$PY" ] && PY=335
+          LY=$(grep -m1 "Log In" out/login1.txt | cut -d' ' -f1 | cut -d, -f2); [ -z "$LY" ] && LY=378
+          echo "username_field=$U password_field=$UX,$PY login_button=$UX,$LY"
+          cliclick "c:$U"; sleep 1
+          osascript -e 'tell application "System Events" to keystroke "playtest48291736"'; echo "username_typed_rc=$?"
+          cliclick "c:$UX,$PY"; sleep 1
+          osascript -e 'tell application "System Events" to keystroke (system attribute "ROBLOX_PASSWORD")'; echo "password_typed_rc=$?"
+          shot filled
+          cliclick "c:$UX,$LY"; echo "login_click_rc=$?"
+          for i in $(seq 1 8); do sleep 15; shot after$i; grep -qi "New Experience" out/after$i.txt && echo LOGIN_HOME_DETECTED && break; done
+          open -a /Applications/RobloxStudio.app "$PWD/games/NestRaider.rbxlx"; echo "open_file_rc=$?"
+          sleep 60; shot editor1
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set position of window 1 to {0, 0}'
+          osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set size of window 1 to {1920, 1040}'
+          sleep 3; shot editor2
+          cliclick c:960,500; sleep 1
+          osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$?"
+          sleep 30; shot play0
+          CLICKED_RUN=0; CLICKED_AUTO=0; CLICKED_SET=0
+          for i in $(seq 1 16); do
+            shot play$i
+            if grep -qi "TEST PASS" out/play$i.txt; then echo AUTO_TEST_PASS_DETECTED; break; fi
+            if [ $CLICKED_RUN -eq 0 ]; then clicktext "RUN" play$i && CLICKED_RUN=1; fi
+            if [ $CLICKED_AUTO -eq 0 ]; then clicktext "AUTO TEST" play$i && CLICKED_AUTO=1; fi
+            if [ $CLICKED_SET -eq 0 ]; then clicktext "Settings" play$i && CLICKED_SET=1; fi
+            sleep 15
+          done
+          echo DONE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-login-playtest
+          path: out/
