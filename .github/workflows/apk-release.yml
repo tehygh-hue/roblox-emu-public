@@ -1,0 +1,56 @@
+name: apk-release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Roblox universal APK 2.749.1427
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, sys, os
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          def curl(url, out, referer=None):
+              cmd=['curl','-L','--fail','-A',UA,'-o',out]
+              if referer: cmd += ['-e', referer]
+              cmd.append(url)
+              print('GET', url, flush=True)
+              return subprocess.run(cmd).returncode
+          def ok(path):
+              if not os.path.exists(path): return False
+              size=os.path.getsize(path)
+              print(path, size)
+              if size < 200_000_000: return False
+              with open(path,'rb') as f: return f.read(2)==b'PK'
+          # 1) APKMirror direct
+          url='https://www.apkmirror.com/apk/roblox-corporation/roblox/roblox-2-749-1427-release/roblox-2-749-1427-android-apk-download/download/?key=104dd5808d7bb227ec9dc26588502bfb3aa72052&forcebaseapk=true'
+          if curl(url,'roblox.apk','https://www.apkmirror.com/')==0 and ok('roblox.apk'):
+              sys.exit(0)
+          # 2) APKCombo page -> CDN links
+          page='https://apkcombo.com/roblox/com.roblox.client/old-versions/2.749.1427/'
+          curl(page,'page.html')
+          html=open('page.html',encoding='utf-8',errors='ignore').read()
+          print('page bytes', len(html))
+          cands=[]
+          for m in re.findall(r'https?://[^"\'<> ]+', html):
+              m=m.replace('\\/','/').replace('&amp;','&')
+              if any(k in m for k in ['dlapk','download','\.apk']):
+                  if m not in cands: cands.append(m)
+          for c in cands[:50]: print('CAND', c)
+          for c in cands:
+              if 'dlapk' in c or c.endswith('.apk'):
+                  if curl(c,'roblox.apk',page)==0 and ok('roblox.apk'):
+                      sys.exit(0)
+          print('FAILED all sources')
+          sys.exit(1)
+          PY
+          ls -lh roblox.apk
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-2.749.1427 --yes --cleanup-tag || true
+          gh release create apk-2.749.1427 roblox.apk --title "Roblox APK 2.749.1427" --notes "Universal APK mirror for real-device testing"
