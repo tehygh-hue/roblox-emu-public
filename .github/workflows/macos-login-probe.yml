@@ -1,0 +1,96 @@
+name: macos-login-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  login-probe:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - name: Setup Studio to login screen
+        shell: bash
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p loginprobe; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          cat > /tmp/find.py <<'PY'
+          import csv,sys
+          target=sys.argv[2].lower()
+          with open(sys.argv[1]) as f:
+              for row in csv.DictReader(f,delimiter='\t',quoting=csv.QUOTE_NONE):
+                  try:
+                      txt=(row.get('text') or '').strip()
+                      if target in txt.lower() and float(row.get('conf') or -1)>20:
+                          x=int(row['left'])+int(row['width'])//2; y=int(row['top'])+int(row['height'])//2
+                          print(str(x)+','+str(y)); break
+                  except Exception:
+                      pass
+          PY
+          {
+            sw_vers; uname -a; date -u
+            export HOMEBREW_NO_AUTO_UPDATE=1; brew install cliclick displayplacer tesseract; echo "brew_rc=$?"
+            ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}'); to 20 displayplacer "id:$ID res:1920x1080"; echo "res_rc=$?"
+            curl -L --fail --max-time 300 -o /tmp/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg" >/dev/null 2>&1; echo "download_rc=$?"
+            mkdir -p /tmp/rbxmnt; hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -readonly -mountpoint /tmp/rbxmnt >/dev/null 2>&1; cp -R /tmp/rbxmnt/RobloxStudioInstaller.app /tmp/; hdiutil detach /tmp/rbxmnt >/dev/null 2>&1; xattr -dr com.apple.quarantine /tmp/RobloxStudioInstaller.app
+            to 15 open /tmp/RobloxStudioInstaller.app; echo "open_installer_rc=$?"
+            for i in $(seq 1 12); do sleep 15; echo "check $i"; ls -ld /Applications/RobloxStudio.app 2>&1; [ -d /Applications/RobloxStudio.app ] && pgrep -f RobloxStudio > /dev/null && break; done
+            du -sh /Applications/RobloxStudio.app; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/RobloxStudio.app/Contents/Info.plist
+            sleep 30; screencapture -x loginprobe/login-0.png; ls -lh loginprobe/login-0.png
+            echo "== OCR login screen =="; tesseract loginprobe/login-0.png stdout 2>/dev/null | head -n 60
+            tesseract loginprobe/login-0.png loginprobe/login-0 tsv 2>/dev/null; echo "username_xy=$(python3 /tmp/find.py loginprobe/login-0.tsv Username)"; echo "password_xy=$(python3 /tmp/find.py loginprobe/login-0.tsv Password)"; echo "login_xy=$(python3 /tmp/find.py loginprobe/login-0.tsv Log)"
+          } > loginprobe/01-setup.txt 2>&1; cat loginprobe/01-setup.txt; exit 0
+      - name: Login attempt with test account from Secrets
+        shell: bash
+        timeout-minutes: 8
+        continue-on-error: true
+        env:
+          ROBLOX_TEST_PASSWORD: ${{ secrets.ROBLOX_TEST_PASSWORD }}
+        run: |
+          set +e; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          if [ -z "$ROBLOX_TEST_PASSWORD" ]; then echo "SECRET_MISSING: ROBLOX_TEST_PASSWORD not injected, skipping login" | tee loginprobe/02-login.txt; exit 0; fi
+          {
+            UXY=$(python3 /tmp/find.py loginprobe/login-0.tsv Username); PXY=$(python3 /tmp/find.py loginprobe/login-0.tsv Password); LXY=$(python3 /tmp/find.py loginprobe/login-0.tsv Log)
+            [ -z "$UXY" ] && UXY=960,500; [ -z "$PXY" ] && PXY=960,565; [ -z "$LXY" ] && LXY=960,640
+            echo "username_field=$UXY password_field=$PXY login_button=$LXY"
+            to 10 cliclick "c:$UXY"; sleep 1; to 10 cliclick t:moaddzz1; echo "username_typed_rc=$?"
+            to 10 cliclick "c:$PXY"; sleep 1
+            to 20 osascript -e 'tell application "System Events" to keystroke (system attribute "ROBLOX_TEST_PASSWORD")'; echo "password_typed_rc=$?"
+            sleep 2; screencapture -x loginprobe/login-filled.png; ls -lh loginprobe/login-filled.png
+            echo "== OCR filled (password must be masked dots) =="; tesseract loginprobe/login-filled.png stdout 2>/dev/null | head -n 40
+            to 10 cliclick "c:$LXY"; echo "login_click_rc=$?"
+            for i in $(seq 1 8); do
+              sleep 15; screencapture -x "loginprobe/after-$i.png"
+              echo "--- after $i OCR"; tesseract "loginprobe/after-$i.png" stdout 2>/dev/null | head -n 40
+            done
+            ps aux | grep -i "[R]oblox" | head -n 6
+          } > loginprobe/02-login.txt 2>&1; cat loginprobe/02-login.txt; exit 0
+      - name: Nest Raider entry attempt if logged in
+        shell: bash
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          set +e; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          {
+            echo "== try roblox protocol Nest Raider placeId 90582796678569 =="
+            to 15 open "roblox://placeId=90582796678569"; echo "open_protocol_rc=$?"
+            for i in $(seq 1 8); do
+              sleep 20; screencapture -x "loginprobe/nest-$i.png"
+              echo "--- nest $i OCR"; tesseract "loginprobe/nest-$i.png" stdout 2>/dev/null | head -n 50
+            done
+            ps aux | grep -i "[R]oblox" | head -n 8
+          } > loginprobe/03-nest.txt 2>&1; cat loginprobe/03-nest.txt; exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          { echo "# macos-login-probe summary"; for f in loginprobe/*.txt; do echo "## $f"; echo '```'; cat "$f"; echo '```'; done; echo "## files"; echo '```'; ls -lh loginprobe/; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh loginprobe/
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-login-probe
+          path: loginprobe/
+          if-no-files-found: warn
