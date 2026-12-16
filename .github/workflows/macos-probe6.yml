@@ -1,0 +1,140 @@
+name: macos-probe6
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe6:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - name: Setup tools initial
+        shell: bash
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p probe6
+          cat > /tmp/listwin.applescript <<'EOF'
+          tell application "System Events"
+            repeat with p in (every process whose background only is false)
+              try
+                log "PROCESS: " & (name of p)
+                repeat with w in windows of p
+                  try
+                    log "  WINDOW: " & (name of w)
+                  end try
+                end repeat
+              end try
+            end repeat
+          end tell
+          EOF
+          cat > /tmp/clickbtn.applescript <<'EOF'
+          tell application "System Events"
+            repeat with p in (every process whose name contains "RobloxStudioInstaller")
+              try
+                repeat with w in windows of p
+                  repeat with b in buttons of w
+                    try
+                      set bn to name of b
+                      log "installer button: " & bn
+                      if bn is in {"Install", "Continue", "OK", "Agree", "Accept"} then
+                        click b
+                        log "CLICKED: " & bn
+                      end if
+                    end try
+                  end repeat
+                end repeat
+              end try
+            end repeat
+          end tell
+          EOF
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          {
+            sw_vers; uname -a; arch; date -u
+            to 15 osascript -e 'tell application "System Events" to log "UI enabled: " & (UI elements enabled as string)'; echo "ax_rc=$?"
+            export HOMEBREW_NO_AUTO_UPDATE=1
+            brew install cliclick displayplacer; echo "brew_rc=$?"
+            which cliclick displayplacer; displayplacer list | head -n 40
+          } > probe6/01-setup.txt 2>&1; cat probe6/01-setup.txt
+          screencapture -x probe6/00-initial.png; sips -g pixelWidth -g pixelHeight probe6/00-initial.png; exit 0
+      - name: Chrome headful click resolution
+        shell: bash
+        timeout-minutes: 6
+        continue-on-error: true
+        run: |
+          set +e; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          {
+            echo "== chrome direct =="
+            ls -ld "/Applications/Google Chrome.app"; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+            nohup "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome-probe --no-first-run --no-default-browser-check --window-size=1000,700 https://example.com > /tmp/chrome.log 2>&1 &
+            echo "chrome_pid=$!"; sleep 12; tail -n 20 /tmp/chrome.log
+            ps aux | grep -i "[G]oogle Chrome" | head -n 5
+            to 15 osascript /tmp/listwin.applescript; echo "listwin_rc=$?"
+            echo "== click =="
+            to 10 cliclick p; echo "cliclick_p_rc=$?"
+            to 10 cliclick m:200,200; echo "move_rc=$?"; to 10 cliclick p
+            to 10 cliclick c:512,400; echo "click_rc=$?"; to 10 cliclick p
+            to 15 osascript -e 'tell application "System Events" to click at {300, 300}'; echo "as_click_rc=$?"
+            to 15 osascript -e 'tell application "System Events" to key code 53'; echo "as_key_rc=$?"
+            to 15 python3 -c 'import Quartz; print(Quartz.CGMainDisplayID())'; echo "quartz_rc=$?"
+          } > probe6/02-chrome-click.txt 2>&1; cat probe6/02-chrome-click.txt
+          screencapture -x probe6/chrome.png; ls -lh probe6/chrome.png; sips -g pixelWidth -g pixelHeight probe6/chrome.png
+          pkill -f "Google Chrome"; sleep 2
+          {
+            ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}'); echo "screen_id=$ID"
+            to 20 displayplacer "id:$ID res:1280x720"; echo "rc720=$?"; sleep 3
+            screencapture -x probe6/res-1280x720.png; sips -g pixelWidth -g pixelHeight probe6/res-1280x720.png
+            to 20 displayplacer "id:$ID res:1920x1080"; echo "rc1080=$?"; sleep 3
+            screencapture -x probe6/res-1920x1080.png; sips -g pixelWidth -g pixelHeight probe6/res-1920x1080.png
+            displayplacer list | head -n 40
+          } > probe6/03-resolution.txt 2>&1; cat probe6/03-resolution.txt; exit 0
+      - name: Roblox installer and Studio login screen
+        shell: bash
+        timeout-minutes: 14
+        continue-on-error: true
+        run: |
+          set +e; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          {
+            curl -L --fail --max-time 300 -o /tmp/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg" >/dev/null 2>&1; echo "download_rc=$?"; ls -lh /tmp/RobloxStudio.dmg
+            mkdir -p /tmp/rbxmnt; hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -readonly -mountpoint /tmp/rbxmnt; echo "attach_rc=$?"; ls /tmp/rbxmnt
+            cp -R /tmp/rbxmnt/RobloxStudioInstaller.app /tmp/; hdiutil detach /tmp/rbxmnt
+            xattr -dr com.apple.quarantine /tmp/RobloxStudioInstaller.app; ls /tmp/RobloxStudioInstaller.app/Contents/MacOS/
+            BIN=$(ls /tmp/RobloxStudioInstaller.app/Contents/MacOS/* | head -n 1); echo "installer_bin=$BIN"
+            nohup "$BIN" > /tmp/installer.log 2>&1 & echo "installer_pid=$!"
+            for i in $(seq 1 18); do
+              sleep 20; echo "--- check $i $(date -u +%H:%M:%S)"
+              ls -ld /Applications/*[Rr]oblox* "$HOME/Applications"/*[Rr]oblox* 2>&1
+              ps aux | grep -i "[R]oblox" | head -n 8
+              screencapture -x "probe6/installer-$i.png"
+              to 15 osascript /tmp/clickbtn.applescript; echo "clickbtn_rc=$?"
+              if [ -d /Applications/RobloxStudio.app ] || [ -d "$HOME/Applications/RobloxStudio.app" ]; then echo "STUDIO_APP_FOUND check $i"; break; fi
+            done
+            tail -n 30 /tmp/installer.log; ls -lt "$HOME/Library/Logs/Roblox/" 2>&1 | head
+            STUDIO=""; [ -d /Applications/RobloxStudio.app ] && STUDIO=/Applications/RobloxStudio.app; [ -d "$HOME/Applications/RobloxStudio.app" ] && STUDIO="$HOME/Applications/RobloxStudio.app"
+            echo "STUDIO=$STUDIO"
+            if [ -n "$STUDIO" ]; then
+              du -sh "$STUDIO"; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$STUDIO/Contents/Info.plist"; ls "$STUDIO/Contents/MacOS/"
+              if pgrep -f RobloxStudio > /dev/null; then echo "studio already running"; else SBIN=$(ls "$STUDIO/Contents/MacOS/"* | head -n 1); echo "studio_bin=$SBIN"; nohup "$SBIN" > /tmp/studio.log 2>&1 & echo "studio_pid=$!"; fi
+              sleep 45; screencapture -x probe6/studio-1.png; echo "capture1_rc=$?"
+              to 15 osascript /tmp/listwin.applescript; echo "listwin_rc=$?"
+              ps aux | grep -i "[R]oblox" | head -n 8
+              sleep 30; screencapture -x probe6/studio-2.png; echo "capture2_rc=$?"
+              to 15 osascript /tmp/listwin.applescript
+              echo "NOTE no login input no clicks in Studio"
+            else echo "STUDIO_NOT_INSTALLED"; screencapture -x probe6/studio-missing.png; to 15 osascript /tmp/listwin.applescript; fi
+            NEWEST=$(ls -t "$HOME/Library/Logs/Roblox/"*.log 2>/dev/null | head -n 1); echo "log=$NEWEST"; [ -n "$NEWEST" ] && tail -n 60 "$NEWEST"
+          } > probe6/04-roblox.txt 2>&1; cat probe6/04-roblox.txt; exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        timeout-minutes: 3
+        run: |
+          { echo "# macos-probe6 summary"; for f in probe6/*.txt; do echo "## $f"; echo '```'; cat "$f"; echo '```'; done; echo "## files"; echo '```'; ls -lh probe6/; echo '```'; echo "## png"; echo '```'; for p in probe6/*.png; do echo "$p"; sips -g pixelWidth -g pixelHeight "$p" 2>/dev/null | tail -n 2; done; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh probe6/
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-probe6
+          path: probe6/
+          if-no-files-found: warn
