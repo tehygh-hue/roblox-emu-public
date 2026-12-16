@@ -29,7 +29,7 @@ jobs:
             let bb = obs.boundingBox
             let x = Int((bb.origin.x + bb.width / 2) * 1920)
             let y = Int((1 - (bb.origin.y + bb.height / 2)) * 1080)
-            if target.isEmpty { print(cand.string) } else if cand.string.lowercased().contains(target) { print("\(x),\(y)"); break }
+            if target.isEmpty { print("\(x),\(y) \(cand.string)") } else if cand.string.lowercased().contains(target) { print("\(x),\(y)"); break }
           }
           SW
           {
@@ -42,7 +42,7 @@ jobs:
             to 15 open /tmp/RobloxStudioInstaller.app; echo "open_installer_rc=$?"
             for i in $(seq 1 12); do sleep 15; echo "check $i"; ls -ld /Applications/RobloxStudio.app 2>&1; [ -d /Applications/RobloxStudio.app ] && pgrep -f RobloxStudio > /dev/null && break; done
             du -sh /Applications/RobloxStudio.app; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/RobloxStudio.app/Contents/Info.plist
-            sleep 30; screencapture -x loginprobe/login-0.png; AXY=$(/tmp/ocr loginprobe/login-0.png Allow); echo "allow_xy=$AXY"; [ -n "$AXY" ] && cliclick "c:$AXY"; sleep 5; screencapture -x loginprobe/login-0.png; ls -lh loginprobe/login-0.png
+            sleep 30; screencapture -x loginprobe/login-0.png; AXY=$(/tmp/ocr loginprobe/login-0.png Allow); echo "allow_xy=$AXY"; [ -n "$AXY" ] && cliclick "c:$AXY"; sleep 5; osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set size of window 1 to {1920, 1080}' -e 'tell application "System Events" to tell process "RobloxStudio" to set position of window 1 to {0, 0}'; sleep 3; screencapture -x loginprobe/login-0.png; ls -lh loginprobe/login-0.png
             echo "== OCR login screen =="; /tmp/ocr loginprobe/login-0.png | head -n 60
             echo "username_xy=$(/tmp/ocr loginprobe/login-0.png Username)"; echo "password_xy=$(/tmp/ocr loginprobe/login-0.png Password)"; echo "login_xy=$(/tmp/ocr loginprobe/login-0.png Log)"
           } > loginprobe/01-setup.txt 2>&1; cat loginprobe/01-setup.txt; exit 0
