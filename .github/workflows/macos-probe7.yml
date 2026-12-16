@@ -1,0 +1,47 @@
+name: macos-probe7
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe7:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - name: OCR Chrome and Studio login screen
+        shell: bash
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p probe7; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          {
+            sw_vers; uname -a
+            export HOMEBREW_NO_AUTO_UPDATE=1; brew install tesseract displayplacer; echo "brew_rc=$?"
+            ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}'); to 20 displayplacer "id:$ID res:1920x1080"; echo "res_rc=$?"
+            echo "== chrome direct =="
+            nohup "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --user-data-dir=/tmp/chrome-probe7 --no-first-run --no-default-browser-check --window-position=0,0 --window-size=1400,900 https://example.com > /tmp/chrome.log 2>&1 & echo "chrome_pid=$!"; sleep 15; tail -n 20 /tmp/chrome.log; ps aux | grep -i "[G]oogle Chrome" | head -n 5
+            screencapture -x probe7/chrome.png; ls -lh probe7/chrome.png
+            echo "== OCR chrome =="; tesseract probe7/chrome.png stdout 2>/dev/null | head -n 60
+            pkill -f "Google Chrome"; sleep 2
+            echo "== roblox installer =="
+            curl -L --fail --max-time 300 -o /tmp/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg" >/dev/null 2>&1; echo "download_rc=$?"
+            mkdir -p /tmp/rbxmnt; hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -readonly -mountpoint /tmp/rbxmnt >/dev/null 2>&1; cp -R /tmp/rbxmnt/RobloxStudioInstaller.app /tmp/; hdiutil detach /tmp/rbxmnt >/dev/null 2>&1; xattr -dr com.apple.quarantine /tmp/RobloxStudioInstaller.app
+            to 15 open /tmp/RobloxStudioInstaller.app; echo "open_installer_rc=$?"
+            for i in $(seq 1 12); do sleep 15; echo "check $i"; ls -ld /Applications/RobloxStudio.app 2>&1; ps aux | grep -i "[R]oblox" | head -n 4; [ -d /Applications/RobloxStudio.app ] && pgrep -f RobloxStudio > /dev/null && break; done
+            du -sh /Applications/RobloxStudio.app; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/RobloxStudio.app/Contents/Info.plist
+            sleep 30; screencapture -x probe7/studio.png; ls -lh probe7/studio.png; sips -g pixelWidth -g pixelHeight probe7/studio.png
+            echo "== OCR studio =="; tesseract probe7/studio.png stdout 2>/dev/null | head -n 80
+            echo "NOTE no login input"
+          } > probe7/01-ocr.txt 2>&1; cat probe7/01-ocr.txt; exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          { echo "# macos-probe7 summary"; echo '```'; cat probe7/01-ocr.txt; echo '```'; ls -lh probe7/; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-probe7
+          path: probe7/
+          if-no-files-found: warn
