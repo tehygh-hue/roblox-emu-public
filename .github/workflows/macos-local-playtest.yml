@@ -6,7 +6,7 @@ permissions:
 jobs:
   playtest:
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install Studio and tools
@@ -43,23 +43,54 @@ jobs:
           for spec in "NestRaider games/NestRaider.rbxlx" "EchoCatch games/EchoCatch.rbxlx" "RelicRestore games/RelicRestore.rbxlx" "BrewRush games/BrewRush.rbxlx"; do
             set -- $spec; name=$1; file=$2
             {
-              echo "=== $name $file $(date -u) ==="; ls -lh "$file"; ls -ld /Applications/RobloxStudio.app 2>&1
+              echo "=== $name $file $(date -u) ==="; ls -lh "$file"
               pkill -f RobloxStudio; sleep 2
               to 15 open -a /Applications/RobloxStudio.app "$GITHUB_WORKSPACE/$file"; echo "open_rc=$? $(date -u +%T)"
               sleep 35; shot "$name-01-open"
-              ps aux | grep -i "[R]oblox" | head -n 5
               to 5 osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set frontmost to true'; echo "front_rc=$?"
-              to 5 cliclick c:960,540; echo "center_click_rc=$?"; sleep 1
+              to 5 cliclick c:600,300; echo "focus_click_rc=$?"; sleep 1
               to 5 osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$? $(date -u +%T)"
               sleep 15; shot "$name-02-after-f5"
               sleep 10; shot "$name-03-play-wait"
               ( to 18 screencapture -v -V 8 "out/$name-play.mov" >"out/$name-video.log" 2>&1 & )
               sleep 2
               to 5 osascript -e 'tell application "System Events" to key down "w"'; sleep 2; to 5 osascript -e 'tell application "System Events" to key up "w"'; echo "w_rc=$?"
-              sleep 8; shot "$name-04-after-w"; ls -lh "out/$name-play.mov" 2>&1; cat "out/$name-video.log" 2>&1
+              sleep 8; shot "$name-04-after-w"; ls -lh "out/$name-play.mov" 2>&1
               to 5 osascript -e 'tell application "System Events" to key code 96 using shift down'; echo "shift_f5_rc=$?"; sleep 3; shot "$name-05-after-stop"
               pkill -f RobloxStudio; sleep 3; echo "done $name $(date -u)"
             } 2>&1 | tee "out/$name-log.txt"
+          done
+          exit 0
+      - name: Offline-mode attempt hosts-blocked
+        shell: bash
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p out; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          shot() { to 20 screencapture -x "out/$1.png"; echo "shot $1 rc=$? $(date -u +%T)"; ls -lh "out/$1.png"; }
+          {
+            echo "offline attempt start $(date -u)"; pkill -f RobloxStudio; sleep 2
+            for d in auth.roblox.com www.roblox.com apis.roblox.com accountsettings.roblox.com users.roblox.com friends.roblox.com presence.roblox.com gamejoin.roblox.com assetgame.roblox.com contentdelivery.roblox.com clientsettings.roblox.com clientsettingscdn.roblox.com economy.roblox.com inventory.roblox.com catalog.roblox.com groups.roblox.com chat.roblox.com notifications.roblox.com realtime.roblox.com create.roblox.com develop.roblox.com studio.roblox.com setup.rbxcdn.com; do echo "127.0.0.1 $d" | sudo tee -a /etc/hosts >/dev/null; done
+            sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder 2>/dev/null; echo "hosts_blocked"; grep -c roblox /etc/hosts
+            curl -sS -m 5 -o /dev/null -w "auth_probe_http=%{http_code}\n" https://auth.roblox.com/; echo "auth_probe_rc=$?"
+          } 2>&1 | tee out/offline-setup.txt
+          for spec in "NestRaider games/NestRaider.rbxlx" "EchoCatch games/EchoCatch.rbxlx" "RelicRestore games/RelicRestore.rbxlx" "BrewRush games/BrewRush.rbxlx"; do
+            set -- $spec; name=$1; file=$2
+            {
+              echo "=== OFFLINE $name $file $(date -u) ==="
+              pkill -f RobloxStudio; sleep 2
+              to 15 open -a /Applications/RobloxStudio.app "$GITHUB_WORKSPACE/$file"; echo "open_rc=$? $(date -u +%T)"
+              sleep 40; shot "$name-offline-01-open"
+              to 5 osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set frontmost to true'; echo "front_rc=$?"
+              to 5 cliclick c:600,300; echo "focus_click_rc=$?"; sleep 1
+              to 5 osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$? $(date -u +%T)"
+              sleep 15; shot "$name-offline-02-after-f5"
+              sleep 10; shot "$name-offline-03-play-wait"
+              to 5 osascript -e 'tell application "System Events" to key down "w"'; sleep 2; to 5 osascript -e 'tell application "System Events" to key up "w"'; echo "w_rc=$?"
+              sleep 3; shot "$name-offline-04-after-w"
+              to 5 osascript -e 'tell application "System Events" to key code 96 using shift down'; echo "shift_f5_rc=$?"; sleep 3; shot "$name-offline-05-after-stop"
+              pkill -f RobloxStudio; sleep 3; echo "done offline $name $(date -u)"
+            } 2>&1 | tee "out/$name-offline-log.txt"
           done
           exit 0
       - name: Publish evidence branch
@@ -79,7 +110,7 @@ jobs:
         env:
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          { echo "# macos-local-playtest summary"; echo "evidence branch: evidence/playtest-$RUN_NUMBER"; echo '```'; tail -n 30 out/00-setup.txt 2>/dev/null; for f in out/*-log.txt; do echo "--- $f"; grep -E "===|open_rc|f5_rc|shot |done " "$f"; done; ls -lh out/; cat out/sha256.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "# macos-local-playtest summary"; echo "evidence branch: evidence/playtest-$RUN_NUMBER"; echo '```'; tail -n 30 out/00-setup.txt 2>/dev/null; cat out/offline-setup.txt 2>/dev/null; for f in out/*-log.txt; do echo "--- $f"; grep -E "===|open_rc|f5_rc|shot |done " "$f"; done; ls -lh out/; cat out/sha256.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
