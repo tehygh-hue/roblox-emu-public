@@ -78,12 +78,12 @@ def main():
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
         print('try', i, row[0], proto, cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and u and any(k in city for k in ('Pohang','Daegu','Busan','Ulsan','Gyeongju','Gyeongsan','Changwon','Gimhae','Yangsan','Jinju','Gumi','Andong','Yeongcheon','Gyeongbuk','Gyeongsang','Miryang','Geoje','Tongyeong','Sacheon')):
+        if cc == 'KR' and u and any(k in city for k in ('Seoul','Incheon','Daejeon','Gwangju','Jeju','Sejong','Suwon','Seongnam','Cheongju','Jeonju','Chuncheon','Gangwon','Chungcheong','Jeolla','Gyeonggi','Miryang','Geoje','Tongyeong','Sacheon')):
             print('SEOUL-OK', ip, flush=True)
             return 0
         if cc == 'KR' and u and fallback is None:
             fallback = (row, cfg)
-        if cc == 'KR' and any(k in city for k in ('Pohang','Daegu','Busan','Ulsan','Gyeongju','Gyeongsan','Changwon','Gimhae','Yangsan','Jinju','Gumi','Andong','Yeongcheon','Gyeongbuk','Gyeongsang')) and seoul_noudp is None:
+        if cc == 'KR' and any(k in city for k in ('Seoul','Incheon','Daejeon','Gwangju','Jeju','Sejong','Suwon','Seongnam','Cheongju','Jeonju','Chuncheon','Gangwon','Chungcheong','Jeolla','Gyeonggi')) and seoul_noudp is None:
             seoul_noudp = (row, cfg)
     for name, fb in [('KR-FALLBACK', fallback), ('SEOUL-NOUDP', seoul_noudp)]:
         if fb:
