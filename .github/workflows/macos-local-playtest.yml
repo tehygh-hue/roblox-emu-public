@@ -2,7 +2,7 @@ name: macos-local-playtest
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   playtest:
     runs-on: macos-15-intel
@@ -30,7 +30,7 @@ jobs:
           ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}'); to 20 displayplacer "id:$ID res:1920x1080"; echo "res_rc=$?"
           wait $SPID; echo "studio_wait_rc=$? $(date -u +%T)"; cat out/00-studio-install.txt
           du -sh /Applications/RobloxStudio.app 2>&1; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/RobloxStudio.app/Contents/Info.plist 2>&1
-          sleep 20; screencapture -x out/00-studio-first.png; ls -lh out/00-studio-first.png; sips -g pixelWidth -g pixelHeight out/00-studio-first.png
+          sleep 20; to 20 screencapture -x out/00-studio-first.png; echo "first_shot_rc=$?"; ls -lh out/00-studio-first.png; sips -g pixelWidth -g pixelHeight out/00-studio-first.png
           echo "NOTE no login input, no secrets used"
           pkill -f RobloxStudio; sleep 3; echo "setup done $(date -u +%T)"; exit 0
       - name: Local playtest 4 games no login
@@ -39,7 +39,7 @@ jobs:
         continue-on-error: true
         run: |
           set +e; mkdir -p out; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          shot() { screencapture -x "out/$1.png"; echo "shot $1 $(date -u +%T)"; ls -lh "out/$1.png"; }
+          shot() { to 20 screencapture -x "out/$1.png"; echo "shot $1 rc=$? $(date -u +%T)"; ls -lh "out/$1.png"; }
           for spec in "NestRaider games/NestRaider.rbxlx" "EchoCatch games/EchoCatch.rbxlx" "RelicRestore games/RelicRestore.rbxlx" "BrewRush games/BrewRush.rbxlx"; do
             set -- $spec; name=$1; file=$2
             {
@@ -62,11 +62,24 @@ jobs:
             } 2>&1 | tee "out/$name-log.txt"
           done
           exit 0
+      - name: Publish evidence branch
+        if: always()
+        shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set +e; ls -lh out/; shasum -a 256 out/*.png > out/sha256.txt; cat out/sha256.txt
+          mkdir -p /tmp/ev; cp -R out/* /tmp/ev/ 2>/dev/null
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "evidence/playtest-$RUN_NUMBER"; git rm -rf . >/dev/null 2>&1
+          cp -R /tmp/ev/* . 2>/dev/null; git add -A; git commit -m "evidence: macos local playtest run $RUN_NUMBER"; git push origin HEAD; echo "push_rc=$? branch=evidence/playtest-$RUN_NUMBER"
       - name: Summary
         if: always()
         shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
-          { echo "# macos-local-playtest summary"; echo '```'; tail -n 30 out/00-setup.txt 2>/dev/null; for f in out/*-log.txt; do echo "--- $f"; grep -E "===|open_rc|f5_rc|shot |done " "$f"; done; ls -lh out/; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "# macos-local-playtest summary"; echo "evidence branch: evidence/playtest-$RUN_NUMBER"; echo '```'; tail -n 30 out/00-setup.txt 2>/dev/null; for f in out/*-log.txt; do echo "--- $f"; grep -E "===|open_rc|f5_rc|shot |done " "$f"; done; ls -lh out/; cat out/sha256.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
