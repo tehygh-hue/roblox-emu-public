@@ -1,4 +1,4 @@
-import os, re, shutil, subprocess, sys, zipfile, uuid
+import os, re, shutil, subprocess, sys, zipfile
 from urllib.parse import urljoin
 UA='Mozilla/5.0 (Linux; Android 15; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36'
 def run(cmd):
@@ -10,10 +10,9 @@ def names(p):
     except Exception as e:
         return ['zip-err '+str(e)]
 def upload(fn):
-    u=run(['curl','-s','-A',UA,'-F','file=@'+fn,'https://tmpfiles.org/api/v1/upload'])
-    print('UPLOAD TMPFILES',fn,u.stdout.strip())
-    u=run(['curl','-s','-A',UA,'-F','file=@'+fn,'https://temp.sh/upload'])
-    print('UPLOAD TEMPSH',fn,u.stdout.strip())
+    for label,url in [('TMPFILES','https://tmpfiles.org/api/v1/upload'),('TEMPSH','https://temp.sh/upload')]:
+        u=run(['curl','-s','-A',UA,'-F','file=@'+fn,url])
+        print('UPLOAD',label,fn,u.stdout.strip())
 def check(label,fn):
     if not os.path.exists(fn):
         return False
@@ -26,40 +25,37 @@ def check(label,fn):
     return False
 def try_url(label,url,ref=''):
     fn=label+'.bin'
-    cmd=['curl','-sL','--max-time','180','-A',UA,'-o',fn,'-w','%{http_code} %{size_download} %{url_effective}',url]
+    cmd=['curl','-sL','--max-time','240','-A',UA,'-o',fn,'-w','%{http_code} %{size_download} %{url_effective}',url]
     if ref:
         cmd[2:2]=['-e',ref]
     r=run(cmd)
     print(label,r.stdout[:300])
     return check(label,fn)
 def fetch(url):
-    r=run(['curl','-sL','--max-time','60','-A',UA,'-w','\nHTTP %{http_code} %{size_download} %{url_effective}',url])
-    print(url,r.stdout[-200:])
+    r=run(['curl','-sL','--max-time','60','-A',UA,url])
+    print('FETCH',url,len(r.stdout))
     return r.stdout
-pages=[
- ('techspot','https://www.techspot.com/downloads/7256-roblox-apk.html'),
- ('androidapksfree','https://androidapksfree.com/roblox/com.roblox.client/'),
- ('apkfab','https://apkfab.com/roblox/com.roblox.client'),
- ('apksfree','https://apksfree.com/roblox/com.roblox.client/'),
- ('apkgold','https://apk.gold/com.roblox.client'),
- ('apkhere','https://www.apkhere.com/app/com.roblox.client'),
- ('apkmonk','https://www.apkmonk.com/app/com.roblox.client/'),
- ('uptodown','https://roblox.en.uptodown.com/android/download'),
-]
-for label,url in pages:
+def scrape(label,url,depth=0):
     html=fetch(url)
+    for kw in ['download-button','data-url','dw.uptodown','dlapk','turnstile','apk-download','btn-download']:
+        for m in re.finditer(kw,html):
+            print(label,'CTX',kw,html[max(0,m.start()-220):m.start()+320].replace('\n',' ')[:540])
+            break
     cands=set()
-    for m in re.findall(r'(?:href|src|data-[a-z-]+)="([^"]+)"',html):
-        if any(k in m.lower() for k in ['download','.apk','dw.uptodown','dlapk']):
+    for m in re.findall(r'(?:href|src|data-[a-z-]+|action)="([^"]+)"',html):
+        low=m.lower()
+        if any(k in low for k in ['download','.apk','dw.uptodown','dlapk']) and not low.endswith(('.css','.js','.png','.jpg','.svg','.ico')):
             cands.add(urljoin(url,m))
-    for m in re.findall(r'https?://[^"\'<> ]+',html):
-        if any(k in m.lower() for k in ['dw.uptodown','dlapk','.apk']):
-            cands.add(m)
-    for c in sorted(cands)[:25]:
+    for c in sorted(cands):
         print(label,'CAND',c[:250])
     for i,c in enumerate(sorted(cands)):
-        if c.rstrip('/').endswith(('.html','.png','.jpg','.svg')):
-            continue
         if try_url(label+str(i),c,url):
-            sys.exit(0)
-print('MIRRORS FAILED')
+            return True
+        if depth<1 and os.path.exists(label+str(i)+'.bin') and os.path.getsize(label+str(i)+'.bin')<500000:
+            if scrape(label+'d'+str(i),c,depth+1):
+                return True
+    return False
+for label,url in [('androidapks','https://roblox.androidapks.com/download/'),('uptodown','https://roblox.en.uptodown.com/android/download'),('apkcombo','https://apkcombo.com/roblox/com.roblox.client/old-versions/2.749.1427/')]:
+    if scrape(label,url):
+        sys.exit(0)
+print('DEEP FAILED')
