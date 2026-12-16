@@ -1,0 +1,228 @@
+name: macos-probe2
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe2:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - name: Setup helpers and initial capture
+        shell: bash
+        run: |
+          mkdir -p probe2
+          cat > /tmp/listwin.applescript <<'EOF'
+          tell application "System Events"
+            repeat with p in (every process whose background only is false)
+              try
+                log "PROCESS: " & (name of p)
+                repeat with w in windows of p
+                  try
+                    log "  WINDOW: " & (name of w)
+                  end try
+                  try
+                    repeat with b in buttons of w
+                      try
+                        log "    BUTTON: " & (name of b)
+                      end try
+                    end repeat
+                  end try
+                end repeat
+              end try
+            end repeat
+          end tell
+          EOF
+          cat > /tmp/clickbtn.applescript <<'EOF'
+          tell application "System Events"
+            repeat with p in (every process whose name contains "RobloxStudioInstaller")
+              try
+                repeat with w in windows of p
+                  repeat with b in buttons of w
+                    try
+                      set bn to name of b
+                      log "installer button: " & bn
+                      if bn is in {"Install", "Continue", "OK", "Agree", "Accept"} then
+                        click b
+                        log "CLICKED: " & bn
+                      end if
+                    end try
+                  end repeat
+                end repeat
+              end try
+            end repeat
+          end tell
+          EOF
+          cat > /tmp/axcheck.applescript <<'EOF'
+          tell application "System Events"
+            log "UI elements enabled: " & (UI elements enabled as string)
+            log "frontmost: " & (name of first process whose frontmost is true)
+          end tell
+          tell application "Finder"
+            log "desktop bounds: " & ((bounds of window of desktop) as string)
+          end tell
+          EOF
+          {
+            sw_vers; uname -a; date -u
+            echo "== displays =="; system_profiler SPDisplaysDataType || true
+            echo "== axcheck =="; osascript /tmp/axcheck.applescript; echo "axcheck_rc=$?"
+            echo "== listwin =="; osascript /tmp/listwin.applescript; echo "listwin_rc=$?"
+          } 2>&1 | tee probe2/01-initial.txt
+          screencapture -x probe2/00-initial.png; echo "capture_rc=$?"
+          sips -g pixelWidth -g pixelHeight probe2/00-initial.png || true
+      - name: Install cliclick and displayplacer (brew)
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set +e
+          {
+            which brew cliclick displayplacer; brew --version | head -n 2
+            export HOMEBREW_NO_AUTO_UPDATE=1
+            brew install cliclick displayplacer
+            echo "brew_install_rc=$?"
+            which cliclick displayplacer
+            cliclick -h 2>&1 | head -n 5
+            displayplacer list 2>&1 | head -n 60
+          } 2>&1 | tee probe2/02-tools.txt
+          exit 0
+      - name: Chrome headful launch and capture
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "== launch Chrome headful =="
+            open -a "Google Chrome" --args --user-data-dir=/tmp/chrome-probe --no-first-run --no-default-browser-check --window-size=1000,700 https://example.com
+            echo "open_rc=$?"
+            sleep 12
+            ps aux | grep -i "[G]oogle Chrome" | head -n 5
+            echo "== windows =="; osascript /tmp/listwin.applescript; echo "listwin_rc=$?"
+          } 2>&1 | tee probe2/03-chrome.txt
+          screencapture -x probe2/chrome.png; echo "capture_rc=$?"
+          ls -lh probe2/chrome.png; sips -g pixelWidth -g pixelHeight probe2/chrome.png || true
+          exit 0
+      - name: Click automation and accessibility check
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "== cliclick position =="; cliclick p; echo "rc=$?"
+            echo "== cliclick move 200,200 =="; cliclick m:200,200; echo "rc=$?"; cliclick p
+            echo "== cliclick click 512,400 =="; cliclick c:512,400; echo "rc=$?"; cliclick p
+            echo "== AppleScript System Events click =="
+            osascript -e 'tell application "System Events" to click at {300, 300}'; echo "as_click_rc=$?"
+            echo "== AppleScript keystroke test (no text field) =="
+            osascript -e 'tell application "System Events" to key code 53'; echo "as_key_rc=$?"
+            echo "== python3 Quartz import =="
+            python3 -c 'import Quartz; print(Quartz.CGMainDisplayID())'; echo "quartz_rc=$?"
+            echo "== axcheck again =="; osascript /tmp/axcheck.applescript; echo "rc=$?"
+            echo "== windows after clicks =="; osascript /tmp/listwin.applescript
+          } 2>&1 | tee probe2/04-click.txt
+          screencapture -x probe2/after-click.png; echo "capture_rc=$?"
+          echo "== quit Chrome =="
+          osascript -e 'tell application "Google Chrome" to quit' 2>&1; sleep 3; pkill -f "Google Chrome" 2>&1; echo done
+          exit 0
+      - name: Display resolution change check
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "== displayplacer list (before) =="
+            displayplacer list 2>&1 | head -n 80
+            ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}')
+            echo "screen_id=$ID"
+            echo "== try 1280x720 =="
+            displayplacer "id:$ID res:1280x720" 2>&1; echo "rc720=$?"
+            sleep 3; screencapture -x probe2/res-1280x720.png; sips -g pixelWidth -g pixelHeight probe2/res-1280x720.png
+            echo "== try 1920x1080 =="
+            displayplacer "id:$ID res:1920x1080" 2>&1; echo "rc1080=$?"
+            sleep 3; screencapture -x probe2/res-1920x1080.png; sips -g pixelWidth -g pixelHeight probe2/res-1920x1080.png
+            echo "== displayplacer list (after) =="
+            displayplacer list 2>&1 | head -n 40
+            echo "== axcheck =="; osascript /tmp/axcheck.applescript
+          } 2>&1 | tee probe2/05-resolution.txt
+          exit 0
+      - name: Roblox Studio installer run (no login)
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          set +e
+          {
+            echo "== download dmg =="
+            curl -L --fail --max-time 300 -o /tmp/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg"
+            echo "download_rc=$?"; ls -lh /tmp/RobloxStudio.dmg
+            mkdir -p /tmp/rbxmnt
+            hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -readonly -mountpoint /tmp/rbxmnt
+            echo "attach_rc=$?"; ls -la /tmp/rbxmnt
+            cp -R /tmp/rbxmnt/RobloxStudioInstaller.app /tmp/; echo "copy_rc=$?"
+            hdiutil detach /tmp/rbxmnt || true
+            xattr -dr com.apple.quarantine /tmp/RobloxStudioInstaller.app 2>&1; echo "xattr_rc=$?"
+            echo "== launch installer =="
+            open /tmp/RobloxStudioInstaller.app; echo "open_rc=$?"
+            for i in $(seq 1 18); do
+              sleep 20
+              echo "--- check $i $(date -u +%H:%M:%S)"
+              ls -ld /Applications/*[Rr]oblox* "$HOME/Applications"/*[Rr]oblox* 2>&1
+              ps aux | grep -i "[R]oblox" | head -n 8
+              screencapture -x "probe2/installer-$i.png"
+              osascript /tmp/clickbtn.applescript 2>&1
+              if [ -d /Applications/RobloxStudio.app ] || [ -d "$HOME/Applications/RobloxStudio.app" ]; then echo "STUDIO_APP_FOUND at check $i"; break; fi
+            done
+            echo "== windows =="; osascript /tmp/listwin.applescript
+            echo "== roblox logs =="
+            ls -lt "$HOME/Library/Logs/Roblox/" 2>&1 | head -n 20
+            ls -lt "$HOME/Library/Application Support/Roblox/" 2>&1 | head -n 20
+          } 2>&1 | tee probe2/06-installer.txt
+          exit 0
+      - name: Roblox Studio launch to login screen (no login input)
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set +e
+          {
+            STUDIO=""
+            [ -d /Applications/RobloxStudio.app ] && STUDIO=/Applications/RobloxStudio.app
+            [ -d "$HOME/Applications/RobloxStudio.app" ] && STUDIO="$HOME/Applications/RobloxStudio.app"
+            echo "STUDIO=$STUDIO"
+            ls -ld /Applications/*[Rr]oblox* 2>&1
+            if [ -n "$STUDIO" ]; then
+              du -sh "$STUDIO"
+              /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$STUDIO/Contents/Info.plist" 2>&1
+              if pgrep -f RobloxStudio > /dev/null; then echo "studio already running"; else open "$STUDIO"; echo "open_rc=$?"; fi
+              sleep 45
+              screencapture -x probe2/studio-1.png; echo "capture1_rc=$?"
+              echo "== windows after 45s =="; osascript /tmp/listwin.applescript
+              ps aux | grep -i "[R]oblox" | head -n 8
+              sleep 30
+              screencapture -x probe2/studio-2.png; echo "capture2_rc=$?"
+              echo "== windows after 75s =="; osascript /tmp/listwin.applescript
+              echo "NOTE: no login input, no clicks in Studio."
+            else
+              echo "STUDIO_NOT_INSTALLED"
+              screencapture -x probe2/studio-missing.png
+              osascript /tmp/listwin.applescript
+            fi
+            echo "== newest roblox log tail =="
+            NEWEST=$(ls -t "$HOME/Library/Logs/Roblox/"*.log 2>/dev/null | head -n 1)
+            echo "log=$NEWEST"
+            [ -n "$NEWEST" ] && tail -n 60 "$NEWEST"
+          } 2>&1 | tee probe2/07-studio.txt
+          exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "# macos-probe2 summary"
+            echo ""
+            for f in probe2/*.txt; do echo "## $f"; echo '```'; cat "$f"; echo '```'; done
+            echo "## probe2 files"; echo '```'; ls -lh probe2/; echo '```'
+            echo "## png sizes"; echo '```'; for p in probe2/*.png; do echo "$p"; sips -g pixelWidth -g pixelHeight "$p" 2>/dev/null | tail -n 2; done; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh probe2/
+      - name: Upload probe2 artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-probe2
+          path: probe2/
+          if-no-files-found: warn
