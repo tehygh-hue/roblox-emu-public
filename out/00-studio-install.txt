@@ -1,0 +1,6 @@
+studio install start 05:06:40
+download_rc=0 05:06:41
+open_installer_rc=0 05:06:46
+app_present check=4 05:07:27
+drwxr-xr-x  3 runner  staff  96 Dec 13 22:08 /Applications/RobloxStudio.app
+studio install end 05:07:27

@@ -1,0 +1,23 @@
+=== NestRaider games/NestRaider.rbxlx Wed Dec 16 05:07:51 UTC 2026 ===
+-rw-r--r--  1 runner  staff   2.8M Dec 16 05:06 games/NestRaider.rbxlx
+drwxr-xr-x  3 runner  staff  96 Dec 13 22:08 /Applications/RobloxStudio.app
+open_rc=0 05:07:54
+shot NestRaider-01-open rc=0 05:08:29
+-rw-r--r--@ 1 runner  staff   669K Dec 16 05:08 out/NestRaider-01-open.png
+runner            2331  15.1  3.1 40772636 449684   ??  S     5:07AM   0:07.64 /Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio
+runner            2335   0.0  0.1 34405720  19740   ??  S     5:07AM   0:00.05 /Applications/RobloxStudio.app/Contents/MacOS/RobloxCrashHandler --no-rate-limit --crashCounter Mac-ROBLOXStudio-Crash --baseUrl https://www.roblox.com/ --studioPid 2331 --sentryUrl https://sentry-relay.rbxinfra.com/api/16/minidump/?sentry_key=3873252c7818cd77f7c6b386c9db82d4 --sequential-dual-upload --attachment=attachment_0.751.0.7511587_20261216T050754Z_Studio_90271_last.log=/Users/runner/Library/Logs/Roblox/0.751.0.7511587_20261216T050754Z_Studio_90271_last.log --attachment=attachment_log_0.751.0.7511587_20261216T050754Z_Studio_90271_csg3.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T050754Z_Studio_90271_csg3.log --attachment=attachment_log_0.751.0.7511587_20261216T050754Z_Studio_90271_dcd.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T050754Z_Studio_90271_dcd.log --database=/Users/runner/Library/Logs/Roblox/crashes --metrics-dir=/Users/runner/Library/Logs/Roblox/crashes --url=https://uploads.backtrace.rbx.com/post --annotation=AppVersion=0.751.0.7511587 --annotation=Format=minidump --annotation=HardwareModel=Macmini6,2 --annotation=InstallFolder=Applications --annotation=OSPlatform=Mac --annotation=OSVersion=15.8.3 --annotation=RobloxChannel=production --annotation=RobloxGitHash=b255d6d43711c7d38147611b1b20f03862d82c28 --annotation=RobloxProduct=RobloxStudio --annotation=StudioVersion=0.751.0.7511587 --annotation=UniqueId=3611579744518776277 --annotation=UploadAttachmentKiloByteLimit=10240 --annotation=app_arch=x86_64 --annotation=application.version=0.751.0.7511587 --annotation=host_arch=x86_64 --handshake-fd=6
+front_rc=0
+center_click_rc=0
+f5_rc=0 05:08:31
+shot NestRaider-02-after-f5 rc=0 05:08:47
+-rw-r--r--@ 1 runner  staff   516K Dec 16 05:08 out/NestRaider-02-after-f5.png
+shot NestRaider-03-play-wait rc=0 05:08:57
+-rw-r--r--@ 1 runner  staff   516K Dec 16 05:08 out/NestRaider-03-play-wait.png
+w_rc=0
+shot NestRaider-04-after-w rc=0 05:09:15
+-rw-r--r--@ 1 runner  staff   517K Dec 16 05:09 out/NestRaider-04-after-w.png
+-rw-r--r--  1 runner  staff   1.1M Dec 16 05:09 out/NestRaider-play.mov
+shift_f5_rc=0
+shot NestRaider-05-after-stop rc=0 05:09:18
+-rw-r--r--@ 1 runner  staff   517K Dec 16 05:09 out/NestRaider-05-after-stop.png
+done NestRaider Wed Dec 16 05:09:21 UTC 2026

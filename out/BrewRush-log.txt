@@ -1,0 +1,23 @@
+=== BrewRush games/BrewRush.rbxlx Wed Dec 16 05:12:14 UTC 2026 ===
+-rw-r--r--  1 runner  staff   1.3M Dec 16 05:06 games/BrewRush.rbxlx
+drwxr-xr-x  3 runner  staff  96 Dec 13 22:08 /Applications/RobloxStudio.app
+open_rc=0 05:12:16
+shot BrewRush-01-open rc=0 05:12:52
+-rw-r--r--@ 1 runner  staff   659K Dec 16 05:12 out/BrewRush-01-open.png
+runner            7126  10.6  3.1 40786472 457616   ??  S     5:12AM   0:07.31 /Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio
+runner            7132   0.0  0.1 34405720  19740   ??  S     5:12AM   0:00.03 /Applications/RobloxStudio.app/Contents/MacOS/RobloxCrashHandler --no-rate-limit --crashCounter Mac-ROBLOXStudio-Crash --baseUrl https://www.roblox.com/ --studioPid 7126 --sentryUrl https://sentry-relay.rbxinfra.com/api/16/minidump/?sentry_key=3873252c7818cd77f7c6b386c9db82d4 --sequential-dual-upload --attachment=attachment_0.751.0.7511587_20261216T051217Z_Studio_82752_last.log=/Users/runner/Library/Logs/Roblox/0.751.0.7511587_20261216T051217Z_Studio_82752_last.log --attachment=attachment_log_0.751.0.7511587_20261216T051217Z_Studio_82752_csg3.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T051217Z_Studio_82752_csg3.log --attachment=attachment_log_0.751.0.7511587_20261216T051217Z_Studio_82752_dcd.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T051217Z_Studio_82752_dcd.log --database=/Users/runner/Library/Logs/Roblox/crashes --metrics-dir=/Users/runner/Library/Logs/Roblox/crashes --url=https://uploads.backtrace.rbx.com/post --annotation=AppVersion=0.751.0.7511587 --annotation=Format=minidump --annotation=HardwareModel=Macmini6,2 --annotation=InstallFolder=Applications --annotation=OSPlatform=Mac --annotation=OSVersion=15.8.3 --annotation=RobloxChannel=production --annotation=RobloxGitHash=b255d6d43711c7d38147611b1b20f03862d82c28 --annotation=RobloxProduct=RobloxStudio --annotation=StudioVersion=0.751.0.7511587 --annotation=UniqueId=321883139317809581 --annotation=UploadAttachmentKiloByteLimit=10240 --annotation=app_arch=x86_64 --annotation=application.version=0.751.0.7511587 --annotation=host_arch=x86_64 --handshake-fd=6
+front_rc=0
+center_click_rc=0
+f5_rc=0 05:12:53
+shot BrewRush-02-after-f5 rc=0 05:13:09
+-rw-r--r--@ 1 runner  staff   509K Dec 16 05:13 out/BrewRush-02-after-f5.png
+shot BrewRush-03-play-wait rc=0 05:13:19
+-rw-r--r--@ 1 runner  staff   509K Dec 16 05:13 out/BrewRush-03-play-wait.png
+w_rc=0
+shot BrewRush-04-after-w rc=0 05:13:35
+-rw-r--r--@ 1 runner  staff   510K Dec 16 05:13 out/BrewRush-04-after-w.png
+-rw-r--r--  1 runner  staff   1.5M Dec 16 05:13 out/BrewRush-play.mov
+shift_f5_rc=0
+shot BrewRush-05-after-stop rc=0 05:13:38
+-rw-r--r--@ 1 runner  staff   510K Dec 16 05:13 out/BrewRush-05-after-stop.png
+done BrewRush Wed Dec 16 05:13:42 UTC 2026

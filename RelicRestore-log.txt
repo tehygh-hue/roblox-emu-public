@@ -1,0 +1,23 @@
+=== RelicRestore games/RelicRestore.rbxlx Wed Dec 16 05:10:48 UTC 2026 ===
+-rw-r--r--  1 runner  staff   850K Dec 16 05:06 games/RelicRestore.rbxlx
+drwxr-xr-x  3 runner  staff  96 Dec 13 22:08 /Applications/RobloxStudio.app
+open_rc=0 05:10:50
+shot RelicRestore-01-open rc=0 05:11:26
+-rw-r--r--@ 1 runner  staff   669K Dec 16 05:11 out/RelicRestore-01-open.png
+runner            5311  29.3  2.9 40758888 423760   ??  S     5:10AM   0:07.47 /Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio
+runner            5387   0.0  0.1 34405720  19744   ??  S     5:10AM   0:00.04 /Applications/RobloxStudio.app/Contents/MacOS/RobloxCrashHandler --no-rate-limit --crashCounter Mac-ROBLOXStudio-Crash --baseUrl https://www.roblox.com/ --studioPid 5311 --sentryUrl https://sentry-relay.rbxinfra.com/api/16/minidump/?sentry_key=3873252c7818cd77f7c6b386c9db82d4 --sequential-dual-upload --attachment=attachment_0.751.0.7511587_20261216T051051Z_Studio_cb09f_last.log=/Users/runner/Library/Logs/Roblox/0.751.0.7511587_20261216T051051Z_Studio_cb09f_last.log --attachment=attachment_log_0.751.0.7511587_20261216T051051Z_Studio_cb09f_csg3.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T051051Z_Studio_cb09f_csg3.log --attachment=attachment_log_0.751.0.7511587_20261216T051051Z_Studio_cb09f_dcd.log=/Users/runner/Library/Logs/Roblox/log_0.751.0.7511587_20261216T051051Z_Studio_cb09f_dcd.log --database=/Users/runner/Library/Logs/Roblox/crashes --metrics-dir=/Users/runner/Library/Logs/Roblox/crashes --url=https://uploads.backtrace.rbx.com/post --annotation=AppVersion=0.751.0.7511587 --annotation=Format=minidump --annotation=HardwareModel=Macmini6,2 --annotation=InstallFolder=Applications --annotation=OSPlatform=Mac --annotation=OSVersion=15.8.3 --annotation=RobloxChannel=production --annotation=RobloxGitHash=b255d6d43711c7d38147611b1b20f03862d82c28 --annotation=RobloxProduct=RobloxStudio --annotation=StudioVersion=0.751.0.7511587 --annotation=UniqueId=484399656683018997 --annotation=UploadAttachmentKiloByteLimit=10240 --annotation=app_arch=x86_64 --annotation=application.version=0.751.0.7511587 --annotation=host_arch=x86_64 --handshake-fd=6
+front_rc=0
+center_click_rc=0
+f5_rc=0 05:11:28
+shot RelicRestore-02-after-f5 rc=0 05:11:43
+-rw-r--r--@ 1 runner  staff   515K Dec 16 05:11 out/RelicRestore-02-after-f5.png
+shot RelicRestore-03-play-wait rc=0 05:11:54
+-rw-r--r--@ 1 runner  staff   515K Dec 16 05:11 out/RelicRestore-03-play-wait.png
+w_rc=0
+shot RelicRestore-04-after-w rc=0 05:12:07
+-rw-r--r--@ 1 runner  staff   516K Dec 16 05:12 out/RelicRestore-04-after-w.png
+-rw-r--r--  1 runner  staff   1.8M Dec 16 05:12 out/RelicRestore-play.mov
+shift_f5_rc=0
+shot RelicRestore-05-after-stop rc=0 05:12:11
+-rw-r--r--@ 1 runner  staff   516K Dec 16 05:12 out/RelicRestore-05-after-stop.png
+done RelicRestore Wed Dec 16 05:12:14 UTC 2026
