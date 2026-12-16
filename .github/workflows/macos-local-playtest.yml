@@ -1,0 +1,86 @@
+name: macos-local-playtest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  playtest:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Studio and tools
+        shell: bash
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p out; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          cat > /tmp/find.py <<'PY'
+          import csv,sys
+          target=sys.argv[2].lower()
+          with open(sys.argv[1]) as f:
+              for row in csv.DictReader(f,delimiter='\t',quoting=csv.QUOTE_NONE):
+                  try:
+                      txt=(row.get('text') or '').strip()
+                      if target in txt.lower() and float(row.get('conf') or -1)>20:
+                          x=int(row['left'])+int(row['width'])//2; y=int(row['top'])+int(row['height'])//2
+                          print(str(x)+','+str(y)); break
+                  except Exception:
+                      pass
+          PY
+          {
+            sw_vers; uname -a; date -u; ls -lh games/
+            export HOMEBREW_NO_AUTO_UPDATE=1; brew install cliclick displayplacer tesseract; echo "brew_rc=$?"
+            ID=$(displayplacer list 2>/dev/null | grep -m1 "Persistent screen id" | awk '{print $NF}'); to 20 displayplacer "id:$ID res:1920x1080"; echo "res_rc=$?"
+            curl -L --fail --max-time 300 -o /tmp/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg" >/dev/null 2>&1; echo "download_rc=$?"
+            mkdir -p /tmp/rbxmnt; hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -readonly -mountpoint /tmp/rbxmnt >/dev/null 2>&1; cp -R /tmp/rbxmnt/RobloxStudioInstaller.app /tmp/; hdiutil detach /tmp/rbxmnt >/dev/null 2>&1; xattr -dr com.apple.quarantine /tmp/RobloxStudioInstaller.app
+            to 15 open /tmp/RobloxStudioInstaller.app; echo "open_installer_rc=$?"
+            for i in $(seq 1 12); do sleep 15; echo "check $i"; ls -ld /Applications/RobloxStudio.app 2>&1; [ -d /Applications/RobloxStudio.app ] && pgrep -f RobloxStudio >/dev/null && break; done
+            du -sh /Applications/RobloxStudio.app 2>&1; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/RobloxStudio.app/Contents/Info.plist 2>&1
+            sleep 30; screencapture -x out/00-studio-first.png; ls -lh out/00-studio-first.png; sips -g pixelWidth -g pixelHeight out/00-studio-first.png
+            echo "== OCR first =="; tesseract out/00-studio-first.png stdout 2>/dev/null | head -n 60
+            echo "NOTE no login input, no secrets used"
+            pkill -f RobloxStudio; sleep 3; echo "killed_rc=$?"
+          } > out/00-setup.txt 2>&1; cat out/00-setup.txt; exit 0
+      - name: Local playtest 4 games no login
+        shell: bash
+        timeout-minutes: 25
+        continue-on-error: true
+        run: |
+          set +e; mkdir -p out; to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          shot() { screencapture -x "out/$1.png"; tesseract "out/$1.png" "out/$1" tsv 2>/dev/null; tesseract "out/$1.png" stdout 2>/dev/null > "out/$1.txt"; echo "shot $1 $(date -u +%T)"; ls -lh "out/$1.png"; head -n 50 "out/$1.txt"; }
+          for spec in "NestRaider games/NestRaider.rbxlx" "EchoCatch games/EchoCatch.rbxlx" "RelicRestore games/RelicRestore.rbxlx" "BrewRush games/BrewRush.rbxlx"; do
+            set -- $spec; name=$1; file=$2
+            {
+              echo "=== $name $file $(date -u) ==="; ls -lh "$file"
+              pkill -f RobloxStudio; sleep 2
+              to 15 open -a /Applications/RobloxStudio.app "$GITHUB_WORKSPACE/$file"; echo "open_rc=$?"
+              sleep 40; shot "$name-01-open"
+              ps aux | grep -i "[R]oblox" | head -n 5
+              to 15 osascript -e 'tell application "System Events" to tell process "RobloxStudio" to set frontmost to true'; echo "front_rc=$?"
+              for w in Continue Dismiss Close; do xy=$(python3 /tmp/find.py "out/$name-01-open.tsv" "$w"); echo "dismiss_candidate $w xy=$xy"; if [ -n "$xy" ]; then to 10 cliclick "c:$xy"; echo "dismiss_click_rc=$?"; sleep 3; shot "$name-01b-after-dismiss"; break; fi; done
+              to 10 cliclick c:960,540; echo "center_click_rc=$?"; sleep 1
+              to 10 osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$?"
+              sleep 20; shot "$name-02-after-f5"
+              sleep 10; shot "$name-03-play-wait"
+              ( to 25 screencapture -v -V 10 "out/$name-play.mov" >"out/$name-video.log" 2>&1 & )
+              sleep 2
+              to 10 osascript -e 'tell application "System Events" to key down "w"'; sleep 2; to 10 osascript -e 'tell application "System Events" to key up "w"'; echo "w_rc=$?"
+              sleep 10; shot "$name-04-after-w"; ls -lh "out/$name-play.mov" 2>&1; cat "out/$name-video.log" 2>&1
+              to 10 osascript -e 'tell application "System Events" to key code 96 using shift down'; echo "shift_f5_rc=$?"; sleep 5; shot "$name-05-after-stop"
+              pkill -f RobloxStudio; sleep 3; echo "done $name $(date -u)"
+            } > "out/$name-log.txt" 2>&1; cat "out/$name-log.txt"
+          done
+          exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          { echo "# macos-local-playtest summary"; echo '```'; cat out/00-setup.txt 2>/dev/null | tail -n 40; for f in out/*-log.txt; do echo "--- $f"; grep -E "===|open_rc|f5_rc|shot |done " "$f"; done; ls -lh out/; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-local-playtest
+          path: out/
+          if-no-files-found: warn
