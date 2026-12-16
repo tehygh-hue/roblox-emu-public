@@ -1,0 +1,20 @@
+=== BrewRush games/BrewRush.rbxlx Wed Dec 16 05:30:17 UTC 2026 ===
+-rw-r--r--  1 runner  staff   1.3M Dec 16 05:24 games/BrewRush.rbxlx
+open_rc=0 05:30:19
+shot BrewRush-01-open rc=0 05:30:54
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:30 out/BrewRush-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:30:56
+shot BrewRush-02-after-f5 rc=0 05:31:12
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:31 out/BrewRush-02-after-f5.png
+shot BrewRush-03-play-wait rc=0 05:31:22
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:31 out/BrewRush-03-play-wait.png
+w_rc=0
+shot BrewRush-04-after-w rc=0 05:31:36
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:31 out/BrewRush-04-after-w.png
+-rw-r--r--  1 runner  staff   2.2M Dec 16 05:31 out/BrewRush-play.mov
+shift_f5_rc=0
+shot BrewRush-05-after-stop rc=0 05:31:40
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:31 out/BrewRush-05-after-stop.png
+done BrewRush Wed Dec 16 05:31:43 UTC 2026

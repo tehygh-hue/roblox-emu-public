@@ -1,0 +1,20 @@
+=== NestRaider games/NestRaider.rbxlx Wed Dec 16 05:25:55 UTC 2026 ===
+-rw-r--r--  1 runner  staff   2.8M Dec 16 05:24 games/NestRaider.rbxlx
+open_rc=0 05:25:58
+shot NestRaider-01-open rc=0 05:26:33
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:26 out/NestRaider-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:26:36
+shot NestRaider-02-after-f5 rc=0 05:26:51
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:26 out/NestRaider-02-after-f5.png
+shot NestRaider-03-play-wait rc=0 05:27:02
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:27 out/NestRaider-03-play-wait.png
+w_rc=0
+shot NestRaider-04-after-w rc=0 05:27:16
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:27 out/NestRaider-04-after-w.png
+-rw-r--r--  1 runner  staff   868K Dec 16 05:27 out/NestRaider-play.mov
+shift_f5_rc=0
+shot NestRaider-05-after-stop rc=0 05:27:19
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:27 out/NestRaider-05-after-stop.png
+done NestRaider Wed Dec 16 05:27:22 UTC 2026

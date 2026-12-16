@@ -1,0 +1,18 @@
+=== OFFLINE NestRaider games/NestRaider.rbxlx Wed Dec 16 05:31:46 UTC 2026 ===
+open_rc=0 05:31:48
+shot NestRaider-offline-01-open rc=0 05:32:29
+-rw-r--r--@ 1 runner  staff   359K Dec 16 05:32 out/NestRaider-offline-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:32:30
+shot NestRaider-offline-02-after-f5 rc=0 05:32:45
+-rw-r--r--@ 1 runner  staff   174K Dec 16 05:32 out/NestRaider-offline-02-after-f5.png
+shot NestRaider-offline-03-play-wait rc=0 05:32:56
+-rw-r--r--@ 1 runner  staff   174K Dec 16 05:32 out/NestRaider-offline-03-play-wait.png
+w_rc=0
+shot NestRaider-offline-04-after-w rc=0 05:33:01
+-rw-r--r--@ 1 runner  staff   174K Dec 16 05:33 out/NestRaider-offline-04-after-w.png
+shift_f5_rc=0
+shot NestRaider-offline-05-after-stop rc=0 05:33:05
+-rw-r--r--@ 1 runner  staff   174K Dec 16 05:33 out/NestRaider-offline-05-after-stop.png
+done offline NestRaider Wed Dec 16 05:33:08 UTC 2026

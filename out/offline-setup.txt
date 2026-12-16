@@ -1,0 +1,6 @@
+offline attempt start Wed Dec 16 05:31:43 UTC 2026
+hosts_blocked
+22
+curl: (7) Failed to connect to auth.roblox.com:443 after 4 ms: Could not connect to server
+auth_probe_http=000
+auth_probe_rc=7

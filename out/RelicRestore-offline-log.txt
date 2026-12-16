@@ -1,0 +1,18 @@
+=== OFFLINE RelicRestore games/RelicRestore.rbxlx Wed Dec 16 05:34:29 UTC 2026 ===
+open_rc=0 05:34:31
+shot RelicRestore-offline-01-open rc=0 05:35:12
+-rw-r--r--@ 1 runner  staff   359K Dec 16 05:35 out/RelicRestore-offline-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:35:13
+shot RelicRestore-offline-02-after-f5 rc=0 05:35:28
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:35 out/RelicRestore-offline-02-after-f5.png
+shot RelicRestore-offline-03-play-wait rc=0 05:35:38
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:35 out/RelicRestore-offline-03-play-wait.png
+w_rc=0
+shot RelicRestore-offline-04-after-w rc=0 05:35:44
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:35 out/RelicRestore-offline-04-after-w.png
+shift_f5_rc=0
+shot RelicRestore-offline-05-after-stop rc=0 05:35:48
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:35 out/RelicRestore-offline-05-after-stop.png
+done offline RelicRestore Wed Dec 16 05:35:51 UTC 2026

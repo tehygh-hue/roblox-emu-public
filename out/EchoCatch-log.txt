@@ -1,0 +1,20 @@
+=== EchoCatch games/EchoCatch.rbxlx Wed Dec 16 05:27:22 UTC 2026 ===
+-rw-r--r--  1 runner  staff   1.5M Dec 16 05:24 games/EchoCatch.rbxlx
+open_rc=0 05:27:25
+shot EchoCatch-01-open rc=0 05:28:00
+-rw-r--r--@ 1 runner  staff   661K Dec 16 05:28 out/EchoCatch-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:28:02
+shot EchoCatch-02-after-f5 rc=0 05:28:18
+-rw-r--r--@ 1 runner  staff   661K Dec 16 05:28 out/EchoCatch-02-after-f5.png
+shot EchoCatch-03-play-wait rc=0 05:28:28
+-rw-r--r--@ 1 runner  staff   661K Dec 16 05:28 out/EchoCatch-03-play-wait.png
+w_rc=0
+shot EchoCatch-04-after-w rc=0 05:28:44
+-rw-r--r--@ 1 runner  staff   661K Dec 16 05:28 out/EchoCatch-04-after-w.png
+-rw-r--r--  1 runner  staff   1.9M Dec 16 05:28 out/EchoCatch-play.mov
+shift_f5_rc=0
+shot EchoCatch-05-after-stop rc=0 05:28:48
+-rw-r--r--@ 1 runner  staff   661K Dec 16 05:28 out/EchoCatch-05-after-stop.png
+done EchoCatch Wed Dec 16 05:28:51 UTC 2026

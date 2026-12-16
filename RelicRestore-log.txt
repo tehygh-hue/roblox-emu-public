@@ -1,0 +1,20 @@
+=== RelicRestore games/RelicRestore.rbxlx Wed Dec 16 05:28:51 UTC 2026 ===
+-rw-r--r--  1 runner  staff   850K Dec 16 05:24 games/RelicRestore.rbxlx
+open_rc=0 05:28:53
+shot RelicRestore-01-open rc=0 05:29:28
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:29 out/RelicRestore-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:29:30
+shot RelicRestore-02-after-f5 rc=0 05:29:45
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:29 out/RelicRestore-02-after-f5.png
+shot RelicRestore-03-play-wait rc=0 05:29:56
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:29 out/RelicRestore-03-play-wait.png
+w_rc=0
+shot RelicRestore-04-after-w rc=0 05:30:10
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:30 out/RelicRestore-04-after-w.png
+-rw-r--r--  1 runner  staff   1.9M Dec 16 05:30 out/RelicRestore-play.mov
+shift_f5_rc=0
+shot RelicRestore-05-after-stop rc=0 05:30:14
+-rw-r--r--@ 1 runner  staff   660K Dec 16 05:30 out/RelicRestore-05-after-stop.png
+done RelicRestore Wed Dec 16 05:30:17 UTC 2026

@@ -1,0 +1,46 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Darwin sat12-jr311-9bd7e716-9874-42c1-a5fb-f43f97b07c1b-E66849895646.local 24.6.0 Darwin Kernel Version 24.6.0: Sun Oct 11 23:36:58 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_X86_64 x86_64
+Wed Dec 16 05:24:41 UTC 2026
+total 13240
+-rw-r--r--  1 runner  staff   1.3M Dec 16 05:24 BrewRush.rbxlx
+-rw-r--r--  1 runner  staff   1.5M Dec 16 05:24 EchoCatch.rbxlx
+-rw-r--r--  1 runner  staff   2.8M Dec 16 05:24 NestRaider.rbxlx
+-rw-r--r--  1 runner  staff   850K Dec 16 05:24 RelicRestore.rbxlx
+::warning::You are using macOS on Intel x86_64.%0AWe do not provide support for this platform (as-of September 2026, announced August 2025).%0A%0AApple have dropped Intel x86_64 support in macOS Golden Gate (27).%0AGitHub Actions are dropping macOS Intel x86_64 runners in 2027.%0AHomebrew is a non-profit project run entirely by volunteers, not employees.%0AIf the biggest companies in the world cannot support macOS Intel x86_64%0Aany longer, sadly neither can we.%0A%0AHomebrew no longer builds bottles for this configuration.%0AConsider MacPorts, which provides binary packages for this macOS version:%0A  https://www.macports.org
+
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest cliclick (5.1)
+✔︎ Bottle Manifest displayplacer (1.4.0)
+[32m==>[0m [1mFetching downloads for: [32mcliclick[39m and [32mdisplayplacer[39m[0m
+✔︎ Bottle displayplacer (1.4.0)
+✔︎ Bottle cliclick (5.1)
+[34m==>[0m [1mPouring cliclick--5.1.sonoma.bottle.tar.gz[0m
+🍺  /usr/local/Cellar/cliclick/5.1: 5 files, 153.3KB
+[34m==>[0m [1mPouring displayplacer--1.4.0.sonoma.bottle.tar.gz[0m
+🍺  /usr/local/Cellar/displayplacer/1.4.0: 6 files, 58.9KB
+
+This is a Tier 3 configuration:
+  [4mhttps://docs.brew.sh/Support-Tiers#tier-3[24m
+Please do not file Homebrew issues for problems specific to Tier 3.
+Ask the community on Homebrew Discussions:
+  [4mhttps://github.com/orgs/Homebrew/discussions[24m
+brew_rc=0 05:25:31
+res_rc=0
+studio_wait_rc=0 05:25:31
+studio install start 05:24:41
+download_rc=0 05:24:42
+open_installer_rc=0 05:24:48
+app_present check=4 05:25:29
+drwxr-xr-x  3 runner  staff  96 Dec 13 22:08 /Applications/RobloxStudio.app
+studio install end 05:25:29
+1.1G	/Applications/RobloxStudio.app
+0.751.0.7511587
+first_shot_rc=0
+-rw-r--r--@ 1 runner  staff   652K Dec 16 05:25 out/00-studio-first.png
+/Users/runner/work/roblox-emu-public/roblox-emu-public/out/00-studio-first.png
+  pixelWidth: 1920
+  pixelHeight: 1080
+NOTE no login input, no secrets used
+setup done 05:25:55

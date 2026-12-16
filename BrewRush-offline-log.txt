@@ -1,0 +1,18 @@
+=== OFFLINE BrewRush games/BrewRush.rbxlx Wed Dec 16 05:35:51 UTC 2026 ===
+open_rc=0 05:35:53
+shot BrewRush-offline-01-open rc=0 05:36:33
+-rw-r--r--@ 1 runner  staff   359K Dec 16 05:36 out/BrewRush-offline-01-open.png
+front_rc=0
+focus_click_rc=0
+f5_rc=0 05:36:35
+shot BrewRush-offline-02-after-f5 rc=0 05:36:50
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:36 out/BrewRush-offline-02-after-f5.png
+shot BrewRush-offline-03-play-wait rc=0 05:37:00
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:37 out/BrewRush-offline-03-play-wait.png
+w_rc=0
+shot BrewRush-offline-04-after-w rc=0 05:37:06
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:37 out/BrewRush-offline-04-after-w.png
+shift_f5_rc=0
+shot BrewRush-offline-05-after-stop rc=0 05:37:09
+-rw-r--r--@ 1 runner  staff   155K Dec 16 05:37 out/BrewRush-offline-05-after-stop.png
+done offline BrewRush Wed Dec 16 05:37:12 UTC 2026
