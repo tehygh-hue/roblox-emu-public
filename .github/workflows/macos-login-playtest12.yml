@@ -1,0 +1,101 @@
+name: macos-login-playtest12
+on:
+  workflow_dispatch:
+jobs:
+  playtest:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    env:
+      ROBLOX_USERNAME: playtest48291736
+      ROBLOX_PASSWORD: ${{ secrets.ROBLOX_TEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: arm64 login, NestRaider AUTO TEST
+        timeout-minutes: 30
+        run: |
+          set +e
+          mkdir -p out
+          uname -m; sw_vers
+          ls -lh games/
+          brew install cliclick displayplacer >/dev/null 2>&1; which cliclick displayplacer
+          displayplacer list | head -50
+          displayplacer "res:1920x1080"; echo "displayplacer_rc=$?"
+          curl -L -o /tmp/RobloxStudio.dmg https://setup.rbxcdn.com/mac/RobloxStudio.dmg
+          hdiutil attach /tmp/RobloxStudio.dmg -nobrowse -mountpoint /tmp/rsdmg
+          open /tmp/rsdmg/RobloxStudioInstaller.app
+          for i in $(seq 1 30); do [ -d /Applications/RobloxStudio.app ] && break; sleep 10; done
+          ls -ld /Applications/RobloxStudio.app
+          cat > /tmp/ocr.swift <<'SWIFT'
+          import Foundation
+          import Vision
+          import AppKit
+          let p = CommandLine.arguments[1]
+          let img = NSImage(contentsOfFile: p)!
+          var r = CGRect(origin: .zero, size: img.size)
+          let cg = img.cgImage(forProposedRect: &r, context: nil, hints: nil)!
+          let req = VNRecognizeTextRequest()
+          req.recognitionLevel = .accurate
+          req.minimumTextHeight = 0.0
+          try VNImageRequestHandler(cgImage: cg).perform([req])
+          for o in req.results ?? [] {
+            if let t = o.topCandidates(1).first {
+              let b = o.boundingBox
+              print("\(Int((b.origin.x + b.width/2) * img.size.width)),\(Int((1 - b.origin.y - b.height/2) * img.size.height)) \(t.string)")
+            }
+          }
+          SWIFT
+          shot() { screencapture -x "out/$1.png"; swift /tmp/ocr.swift "out/$1.png" > "out/$1.txt" 2>/dev/null; echo "== $1"; cat "out/$1.txt"; }
+          clicktext() { C=$(grep -i -m1 "$1" "out/$2.txt" | cut -d' ' -f1); if [ -n "$C" ]; then echo "click $1 at $C"; cliclick "c:$C"; return 0; else echo "not found: $1"; return 1; fi; }
+          list_windows() { echo "WINDOWS:"; osascript -e 'tell application "System Events" to tell process "RobloxStudio" to get {name, position, size} of every window'; }
+          raise_window() { osascript -e "tell application \"System Events\" to tell process \"RobloxStudio\" to perform action \"AXRaise\" of window $1"; osascript -e "tell application \"System Events\" to tell process \"RobloxStudio\" to set position of window $1 to {0, 0}"; osascript -e "tell application \"System Events\" to tell process \"RobloxStudio\" to set size of window $1 to {1920, 1040}"; echo "raise_window_$1_rc=$?"; }
+          pwlogin() {
+            L=$(grep -m1 "Log In" "out/$1.txt" | cut -d' ' -f1); LX=$(echo $L | cut -d, -f1); LY=$(echo $L | cut -d, -f2)
+            UY=$(grep -m1 "Username" "out/$1.txt" | cut -d' ' -f1 | cut -d, -f2)
+            PY=$(grep -m1 "Password" "out/$1.txt" | cut -d' ' -f1 | cut -d, -f2)
+            echo "pw_login file=$1 username_field=$LX,$UY password_field=$LX,$PY login_button=$LX,$LY"
+            cliclick "c:$LX,$UY"; sleep 1
+            osascript -e 'tell application "System Events" to keystroke "a" using command down'
+            osascript -e 'tell application "System Events" to keystroke "playtest48291736"'
+            shot typed_user_$1
+            osascript -e 'tell application "System Events" to key code 48'; sleep 1
+            osascript -e 'tell application "System Events" to keystroke (system attribute "ROBLOX_PASSWORD")'
+            shot filled_$1
+            if grep -q "Password" out/filled_$1.txt; then echo PASSWORD_NOT_TYPED_RETRY_CLICK; cliclick "c:$LX,$PY"; sleep 1; osascript -e 'tell application "System Events" to keystroke (system attribute "ROBLOX_PASSWORD")'; shot filled2_$1; fi
+            cliclick "c:$LX,$LY"; echo "login_click_rc=$?"
+          }
+          HOME_OK=0; PW_TRIED=0
+          for i in $(seq 1 14); do
+            open -a /Applications/RobloxStudio.app
+            sleep 15; shot wait$i; list_windows
+            if grep -qi "microphone" out/wait$i.txt; then clicktext "Allow" wait$i; sleep 2; continue; fi
+            if grep -qi "New Experience\|Recent\|Baseplate\|Open From File" out/wait$i.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; break; fi
+            if grep -q "Log In" out/wait$i.txt && grep -qi "Username" out/wait$i.txt && [ $PW_TRIED -eq 0 ]; then PW_TRIED=1; pwlogin wait$i; continue; fi
+            if grep -qi "Use another device" out/wait$i.txt; then S=$(grep "Sign in" out/wait$i.txt | awk -F'[ ,]' '$2>300{print $1","$2; exit}'); echo "qr_signin_button=$S"; [ -n "$S" ] && cliclick "c:$S"; sleep 3; shot after_signin$i; if grep -q "Log In" out/after_signin$i.txt && [ $PW_TRIED -eq 0 ]; then PW_TRIED=1; pwlogin after_signin$i; fi; continue; fi
+          done
+          echo "phase1 home_ok=$HOME_OK pw_tried=$PW_TRIED"
+          for w in 1 2 3; do raise_window $w; sleep 4; shot raised$w; if grep -qi "New Experience\|Recent\|Baseplate\|Open From File" out/raised$w.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; fi; done
+          for i in $(seq 1 8); do open -a /Applications/RobloxStudio.app; sleep 15; shot home$i; if grep -qi "New Experience\|Recent\|Baseplate\|Open From File" out/home$i.txt; then echo LOGIN_HOME_DETECTED; HOME_OK=1; break; fi; done
+          echo "home_ok=$HOME_OK"
+          open -a /Applications/RobloxStudio.app "$PWD/games/NestRaider.rbxlx"; echo "open_file_rc=$?"
+          EDITOR_OK=0
+          for i in $(seq 1 14); do sleep 30; shot editor$i; list_windows; if grep -qi "microphone" out/editor$i.txt; then clicktext "Allow" editor$i; fi; if grep -qi "Explorer\|Properties\|Toolbox" out/editor$i.txt; then echo EDITOR_DETECTED; EDITOR_OK=1; break; fi; if [ $i -eq 4 ]; then raise_window 2; fi; if [ $i -eq 8 ]; then raise_window 1; fi; done
+          echo "editor_ok=$EDITOR_OK"
+          raise_window 1; sleep 3; shot editor_max
+          cliclick c:960,500; sleep 1
+          osascript -e 'tell application "System Events" to key code 96'; echo "f5_rc=$?"
+          sleep 30; shot play0
+          CLICKED_RUN=0; CLICKED_AUTO=0; CLICKED_SET=0
+          for i in $(seq 1 14); do
+            shot play$i
+            if grep -qi "TEST PASS" out/play$i.txt; then echo AUTO_TEST_PASS_DETECTED; break; fi
+            if [ $CLICKED_RUN -eq 0 ]; then clicktext "RUN" play$i && CLICKED_RUN=1; fi
+            if [ $CLICKED_AUTO -eq 0 ]; then clicktext "AUTO TEST" play$i && CLICKED_AUTO=1; fi
+            if [ $CLICKED_SET -eq 0 ]; then clicktext "Settings" play$i && CLICKED_SET=1; fi
+            sleep 15
+          done
+          echo DONE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-login-playtest12
+          path: out/
