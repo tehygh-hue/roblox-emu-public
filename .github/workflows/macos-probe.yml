@@ -1,0 +1,118 @@
+name: macos-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Runner specs (sw_vers, CPU, GPU)
+        shell: bash
+        run: |
+          mkdir -p probe
+          {
+            echo "== date =="; date -u
+            echo "== sw_vers =="; sw_vers || true
+            echo "== uname =="; uname -a || true
+            echo "== arch =="; arch || true
+            echo "== CPU brand =="; sysctl -n machdep.cpu.brand_string || true
+            echo "== ncpu =="; sysctl -n hw.ncpu || true
+            echo "== memsize bytes =="; sysctl -n hw.memsize || true
+            echo "== hardware =="; system_profiler SPHardwareDataType || true
+            echo "== displays/GPU =="; system_profiler SPDisplaysDataType || true
+            echo "== disk =="; df -h / || true
+            echo "== user/session =="; id; whoami; echo "DISPLAY=${DISPLAY:-}"; launchctl managername || true
+          } 2>&1 | tee probe/01-specs.txt
+      - name: Chrome check
+        shell: bash
+        run: |
+          {
+            echo "== Chrome app bundle =="
+            ls -ld "/Applications/Google Chrome.app" "/Applications/Chromium.app" 2>&1 || true
+            ls /Applications 2>&1 | grep -iE 'chrome|chromium' || echo "no chrome in /Applications listing"
+            echo "== which =="
+            which google-chrome chromium chromium-browser chrome 2>&1 || true
+            echo "== Chrome version =="
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version 2>&1 || echo "CHROME_VERSION_FAILED"
+            echo "== mdfind =="
+            mdfind "kMDItemCFBundleIdentifier == 'com.google.Chrome'" 2>&1 || true
+          } 2>&1 | tee probe/02-chrome.txt
+      - name: Roblox Studio download and install check (no login)
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "== candidate URLs HEAD =="
+            for u in "https://www.roblox.com/download/studio" "https://setup.rbxcdn.com/mac/RobloxStudio.dmg" "https://www.roblox.com/download/client?os=mac"; do
+              echo "--- $u"
+              curl -sIL --max-time 30 "$u" | head -n 20
+            done
+            echo "== download RobloxStudio.dmg =="
+            curl -L --fail --max-time 300 -o probe/RobloxStudio.dmg "https://setup.rbxcdn.com/mac/RobloxStudio.dmg"
+            echo "download_rc=$?"
+            ls -lh probe/RobloxStudio.dmg 2>&1
+            file probe/RobloxStudio.dmg 2>&1
+            echo "== hdiutil verify/attach =="
+            hdiutil verify probe/RobloxStudio.dmg 2>&1 | tail -n 5
+            mkdir -p probe/mnt
+            hdiutil attach probe/RobloxStudio.dmg -nobrowse -readonly -mountpoint probe/mnt 2>&1
+            echo "attach_rc=$?"
+            ls -la probe/mnt 2>&1
+            find probe/mnt -maxdepth 2 -name "*.app" 2>&1
+            APP=$(find probe/mnt -maxdepth 2 -name "*.app" | head -n 1)
+            echo "APP=$APP"
+            if [ -n "$APP" ]; then
+              BASE=$(basename "$APP")
+              echo "== copy to /tmp (install feasibility) =="
+              cp -R "$APP" /tmp/ 2>&1; echo "copy_rc=$?"
+              ls -ld "/tmp/$BASE" 2>&1
+              echo "== Info.plist version / bundle id =="
+              /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "/tmp/$BASE/Contents/Info.plist" 2>&1
+              /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "/tmp/$BASE/Contents/Info.plist" 2>&1
+              echo "== codesign =="
+              codesign -dv "/tmp/$BASE" 2>&1 | head -n 20
+              echo "== spctl assess =="
+              spctl -a -vv "/tmp/$BASE" 2>&1 | head -n 20
+            fi
+            hdiutil detach probe/mnt 2>&1 || true
+            echo "NOTE: Studio was NOT launched; no Roblox login attempted."
+            rm -f probe/RobloxStudio.dmg
+          } 2>&1 | tee probe/03-roblox-studio.txt
+          exit 0
+      - name: Screen capture check
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "== screencapture binary =="
+            which screencapture; ls -l /usr/sbin/screencapture
+            echo "== attempt 1: screencapture -x =="
+            screencapture -x probe/screen.png; echo "rc1=$?"
+            ls -lh probe/screen.png 2>&1; file probe/screen.png 2>&1
+            echo "== attempt 2: screencapture -x -C -t png =="
+            screencapture -x -C -t png probe/screen2.png; echo "rc2=$?"
+            ls -lh probe/screen2.png 2>&1; file probe/screen2.png 2>&1
+            echo "== windowserver processes =="
+            ps aux | grep -iE 'windowserver|loginwindow' | grep -v grep || true
+          } 2>&1 | tee probe/04-screencapture.txt
+          exit 0
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "# macos-probe summary"
+            echo ""
+            for f in probe/*.txt; do echo "## $f"; echo '```'; cat "$f"; echo '```'; done
+            echo "## probe files"; ls -lh probe/
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh probe/
+      - name: Upload probe artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-probe
+          path: probe/
+          if-no-files-found: warn
