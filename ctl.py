@@ -160,6 +160,10 @@ def execute(cmd):
             return 'playtest timeout'
         print(r.stdout[-3000:], r.stderr[-1000:], flush=True)
         return 'playtest rc=' + str(r.returncode)
+    if c == 'typeemail':
+        run('adb','shell','input','text',os.environ.get('ROBLOX_EMAIL','')); return 'typed-email'
+    if c == 'typecode':
+        k=os.environ.get('CODE_KEY','000000'); s=''.join(str((int(a)-int(b))%10) for a,b in zip(p[1],k)); run('adb','shell','input','text',s); return 'typed-code'
     if c == 'quit':
         return 'quit'
     run('adb','shell','uiautomator','dump','/sdcard/w.xml',timeout=30); return run('adb','shell','cat','/sdcard/w.xml',timeout=30)[:3000] if c == 'dump' else 'unknown'
