@@ -23,7 +23,7 @@ def run(*a, timeout=30):
 
 def comments():
     out = []
-    for page in range(1, 10):
+    for page in range(1, 2):
         r = run('gh', 'api', f'repos/{REPO}/issues/{ISSUE}/comments?per_page=100&page={page}', timeout=30)
         try:
             batch = json.loads(r.stdout or '[]')
@@ -92,7 +92,7 @@ def main():
     seen = set(c.get('id') for c in comments())
     print('qs channel ready', flush=True)
     while True:
-        time.sleep(4)
+        time.sleep(15)
         try:
             for c in comments():
                 if c.get('id') in seen:
