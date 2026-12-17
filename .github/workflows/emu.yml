@@ -13,7 +13,7 @@ on:
 permissions:
   contents: write
   issues: write
-concurrency: emu-public3
+concurrency: emu-public4
 jobs:
   emu:
     runs-on: ubuntu-latest
