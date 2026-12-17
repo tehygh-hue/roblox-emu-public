@@ -7,28 +7,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: download and merge
+      - name: download aptoide apk
         run: |
           set -eux
-          curl -sL -o apkeep https://github.com/EFForg/apkeep/releases/download/1.0.0/apkeep-x86_64-unknown-linux-gnu
-          chmod +x apkeep
-          ./apkeep -a com.roblox.client -d apk-pure .
-          ls -la
-          mkdir -p x && unzip -o *.xapk -d x && ls -la x
-          curl -sL -o APKEditor.jar https://github.com/REAndroid/APKEditor/releases/download/V1.3.9/APKEditor-1.3.9.jar
-          java -jar APKEditor.jar m -i x -o merged.apk
-          ls -lh merged.apk
-          sudo apt-get update -qq && sudo apt-get install -y -qq zipalign apksigner
-          zipalign -f -p 4 merged.apk aligned.apk || cp merged.apk aligned.apk
-          keytool -genkeypair -keystore ks.jks -storepass android -keypass android -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=a" || true
-          apksigner sign --ks ks.jks --ks-pass pass:android --key-pass pass:android --out roblox.apk aligned.apk
+          curl -sL 'https://ws75.aptoide.com/api/7/app/getMeta/package_name=com.roblox.client' -o meta.json
+          python3 -c "import json; d=json.load(open('meta.json')); print(d['data']['file']['vername'], d['data']['file']['path']); open('url.txt','w').write(d['data']['file']['path'])"
+          curl -L -o roblox.apk "$(cat url.txt)"
           ls -lh roblox.apk
+          file roblox.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: roblox-apk
-          name: roblox-apk
+          tag_name: roblox-single
+          name: roblox-single
           files: roblox.apk
