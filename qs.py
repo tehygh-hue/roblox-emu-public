@@ -1,12 +1,14 @@
 # Quick Sign-in code channel: reads the code on the emulator screen (UI dump,
-# OCR fallback on a local-only screenshot), XOR-encodes it with CODE_KEY and
-# posts only the encoded value to the control issue. Plaintext never leaves
-# the runner; the screenshot is deleted and never uploaded.
+# OCR fallback on a local-only screenshot), encrypts it with the browser-side
+# RSA public key in qs_pub.txt (OAEP/SHA-256) and posts only ciphertext to
+# the control issue. The private key never leaves the browser tab that made
+# it (qskey.html). Plaintext never leaves the runner; the screenshot is
+# deleted and never uploaded.
 import subprocess, os, time, json, re, base64
 
-REPO = os.environ.get('REPO', 'tehygh-hue/roblox-emu-public')
-ISSUE = os.environ.get('ISSUE', '5')
-OWNER = os.environ.get('OWNER', 'tehygh-hue')
+REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
+ISSUE = os.environ.get('ISSUE', '4')
+OWNER = REPO.split('/')[0]
 STOP = {'ROBLOX','SIGN','LOGIN','QUICK','CODE','ENTER','DEVICE','ACCOUNT',
         'PASSWORD','USERNAME','CONTINUE','CANCEL','VERIFY','EMAIL','PHONE',
         'CREATE','FORGOT','LOADING','PLEASE','WAIT','HOME','SEARCH',
@@ -20,17 +22,25 @@ def run(*a, timeout=30):
         return subprocess.CompletedProcess(a, 1, '', '')
 
 def comments():
-    r = run('gh', 'api', f'repos/{REPO}/issues/{ISSUE}/comments?per_page=100', timeout=30)
-    try:
-        return json.loads(r.stdout or '[]')
-    except Exception:
-        return []
+    out = []
+    for page in range(1, 10):
+        r = run('gh', 'api', f'repos/{REPO}/issues/{ISSUE}/comments?per_page=100&page={page}', timeout=30)
+        try:
+            batch = json.loads(r.stdout or '[]')
+        except Exception:
+            break
+        if not isinstance(batch, list) or not batch:
+            break
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+    return out
 
 def post(body):
     run('gh', 'api', f'repos/{REPO}/issues/{ISSUE}/comments', '-f', 'body=' + body, timeout=30)
 
 def candidates():
-    found = []  # (token, height)
+    found = []
     def add(tok, h):
         if tok and tok not in STOP and all(tok != t for t, _ in found):
             found.append((tok, h))
@@ -45,7 +55,6 @@ def candidates():
             compact = re.sub(r'[^A-Z0-9]', '', t)
             if 4 <= len(compact) <= 8:
                 add(compact, h)
-    # OCR fallback / supplement: local screenshot only, deleted right after.
     try:
         with open('/tmp/qs.png', 'wb') as f:
             subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=25)
@@ -60,24 +69,27 @@ def candidates():
         except Exception:
             pass
     found.sort(key=lambda x: (len(x[0]) != 6, -x[1]))
-    return [t for t, _ in found[:16]]
+    return [t for t, _ in found[:12]]
+
+def enc(tok):
+    p = subprocess.run(['openssl', 'pkeyutl', '-encrypt', '-pubin', '-inkey', 'qs_pub.txt',
+                        '-pkeyopt', 'rsa_padding_mode:oaep',
+                        '-pkeyopt', 'rsa_oaep_md:sha256',
+                        '-pkeyopt', 'rsa_mgf1_md:sha256'],
+                       input=tok.encode(), capture_output=True, timeout=20)
+    if p.returncode != 0 or not p.stdout:
+        return 'ENCERR'
+    return base64.b64encode(p.stdout).decode()
 
 def handle():
     open('/tmp/noshot', 'w').write('1')
     cand = candidates()
-    key = (os.environ.get('CODE_KEY') or '').encode()
-    enc = []
-    for tok in cand:
-        b = tok.encode()
-        x = bytes(v ^ key[i % len(key)] for i, v in enumerate(b)) if key else b
-        enc.append(base64.b64encode(x).decode())
-    post('QSENC n=' + str(len(enc)) + ' ' + ' '.join(enc))
-    print('QSENC posted n=' + str(len(enc)), flush=True)
+    ct = [enc(t) for t in cand]
+    post('QSENC n=' + str(len(ct)) + ' ' + ' '.join(ct))
+    print('QSENC posted n=' + str(len(ct)), flush=True)
 
 def main():
-    seen = set()
-    for c in comments():
-        seen.add(c.get('id'))
+    seen = set(c.get('id') for c in comments())
     print('qs channel ready', flush=True)
     while True:
         time.sleep(4)
