@@ -74,9 +74,7 @@ def ui_nodes():
             nodes.append((label, int(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6))))
     return nodes
 
-def evhold(x, y, secs):     out = run('adb', 'shell', 'getevent', '-pl', timeout=30).stdout or ''     dev, mx, my, cur = None, 720, 1280, None     for line in out.splitlines():         m = re.search(r'add device \d+: (/dev/input/event\d+)', line)         if m: cur = m.group(1)         if 'ABS_MT_POSITION_X' in line:             dev = cur             mm = re.search(r'max (\d+)', line)             if mm: mx = int(mm.group(1))         if 'ABS_MT_POSITION_Y' in line and cur == dev:             mm = re.search(r'max (\d+)', line)             if mm: my = int(mm.group(1))     if not dev: return 'evhold nodev'     bx, by = x * mx // 720, y * my // 1280     sx, sy = max(1, mx // 360), max(1, my // 640)     lines = []     def ev(t, c, v): lines.append('sendevent %s %d %d %d' % (dev, t, c, v))     ev(3, 47, 0); ev(3, 57, 0); ev(3, 53, bx); ev(3, 54, by); ev(3, 58, 45); ev(3, 48, 7); ev(1, 330, 1); ev(0, 0, 0)     t0, px, py = 0.0, bx, by     while t0 < secs:         dt = random.uniform(0.025, 0.075); t0 += dt         px = max(bx - 3 * sx, min(bx + 3 * sx, px + random.randint(-sx, sx)))         py = max(by - 3 * sy, min(by + 3 * sy, py + random.randint(-sy, sy)))         pr = int(55 + 18 * math.sin(t0 * 0.7) + random.randint(-6, 6))         mj = int(9 + 3 * math.sin(t0 * 0.5 + 1) + random.randint(-1, 1))         lines.append('sleep %.3f' % dt)         ev(3, 53, px); ev(3, 54, py); ev(3, 58, pr); ev(3, 48, mj); ev(0, 0, 0)     ev(3, 57, -1); ev(1, 330, 0); ev(0, 0, 0)     open('/tmp/ev.sh', 'w').write('
-'.join(lines) + '
-')     run('adb', 'push', '/tmp/ev.sh', '/data/local/tmp/ev.sh', timeout=30)     r = run('adb', 'shell', 'sh', '/data/local/tmp/ev.sh', timeout=secs + 60)     time.sleep(3)     return 'evhold %s %dx%d rc=%d' % (dev, mx, my, r.returncode)  def execute(cmd):
+def execute(cmd):
     if cmd.startswith('seq '):
         results = []
         for sub in cmd[4:].split(';'):
@@ -118,6 +116,25 @@ def evhold(x, y, secs):     out = run('adb', 'shell', 'getevent', '-pl', timeout
         run('adb', 'shell', 'input', 'keyevent', parts[1], timeout=30); time.sleep(1); return 'key'
     if c == 'wait' and len(parts) == 2:
         time.sleep(min(int(parts[1]), 300)); return 'waited'
+    if c == 'rotate' and len(parts) >= 2:
+        run('adb','shell','settings','put','system','accelerometer_rotation','0',timeout=30)
+        run('adb','shell','settings','put','system','user_rotation',parts[1],timeout=30)
+        if len(parts) > 2: run('adb','shell','wm','size',parts[2],timeout=30)
+        time.sleep(2); return 'rotated '+parts[1]
+    if c == 'recstart':
+        globals()['REC']=subprocess.Popen(['adb','shell','screenrecord','--time-limit','170','--bit-rate','6000000','/sdcard/rec.mp4'])
+        return 'rec started'
+    if c == 'recstop':
+        p=globals().get('REC')
+        if p:
+            p.terminate()
+            try: p.wait(timeout=10)
+            except Exception: p.kill()
+        time.sleep(2)
+        nm=(parts[1] if len(parts)>1 else 'rec')+'.mp4'
+        run('adb','pull','/sdcard/rec.mp4','/tmp/'+nm,timeout=60)
+        run('gh','release','upload','evidence','/tmp/'+nm,'-R',REPO,'--clobber',timeout=120)
+        return 'video '+nm+' https://github.com/'+REPO+'/releases/download/evidence/'+nm
     if c == 'shot':
         return 'shot'
     if c == 'launch':
@@ -143,7 +160,7 @@ def evhold(x, y, secs):     out = run('adb', 'shell', 'getevent', '-pl', timeout
             return 'playtest timeout'
         print(r.stdout[-3000:], r.stderr[-1000:], flush=True)
         return 'playtest rc=' + str(r.returncode)
-    if c == 'evhold' and len(parts) == 4:        return evhold(int(parts[1]), int(parts[2]), int(parts[3]))    if c == 'update':        run('git', 'pull', timeout=60); os.execv(sys.executable, [sys.executable, 'ctl.py'])    if c == 'quit':
+    if c == 'quit':
         return 'quit'
     return 'unknown'
 
