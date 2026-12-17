@@ -1,0 +1,33 @@
+name: roblox-apk
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: download and merge
+        run: |
+          set -eux
+          pip install -q apkkeep
+          apkkeep -a com.roblox.client -d apk-pure dl
+          ls -la
+          mkdir -p x && for f in *.xapk *.apks *.zip; do [ -f "$f" ] && unzip -o "$f" -d x || true; done; ls -la x || true
+          curl -sL -o APKEditor.jar https://github.com/REAndroid/APKEditor/releases/download/V1.3.9/APKEditor-1.3.9.jar
+          if ls x/*.apk >/dev/null 2>&1; then java -jar APKEditor.jar m -i x -o merged.apk; elif ls *.apk >/dev/null 2>&1; then cp $(ls -S *.apk | head -1) merged.apk; else echo NOAPK; exit 1; fi
+          ls -lh merged.apk
+          sudo apt-get update -qq && sudo apt-get install -y -qq zipalign apksigner
+          zipalign -f -p 4 merged.apk aligned.apk || cp merged.apk aligned.apk
+          keytool -genkeypair -keystore ks.jks -storepass android -keypass android -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=a" || true
+          apksigner sign --ks ks.jks --ks-pass pass:android --key-pass pass:android --out roblox.apk aligned.apk
+          ls -lh roblox.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: roblox-apk
+          name: roblox-apk
+          files: roblox.apk
