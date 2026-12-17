@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 import subprocess, time, base64, csv, io, json, socket, os, random, struct
 def run(*a, **k):
-    return subprocess.run(a, capture_output=True, text=True, **k)
+    k.setdefault('timeout', 25)
+    try:
+        return subprocess.run(a, capture_output=True, text=True, **k)
+    except Exception as e:
+        return subprocess.CompletedProcess(a, 1, '', str(e))
 def route_exception():
     r = run('ip', 'route', 'show', 'default')
     print('default route', r.stdout.strip(), flush=True)
@@ -26,9 +30,9 @@ def geo():
     except Exception:
         return '', '', r.stdout[:100]
 def udp_ok():
-    for host, port in [('stun.l.google.com', 19302), ('stun.cloudflare.com', 3478), ('stun1.l.google.com', 19302)]:
+    # IP literals only: DNS through a bad VPN server can hang for minutes.
+    for ip, port in [('74.125.250.129', 19302), ('162.159.207.1', 3478), ('74.125.250.130', 19302)]:
         try:
-            ip = socket.gethostbyname(host)
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.settimeout(4)
             tid = os.urandom(12)
@@ -36,62 +40,37 @@ def udp_ok():
             s.sendto(req, (ip, port))
             data, _ = s.recvfrom(2048)
             s.close()
-            if len(data) >= 20:
-                print('udp ok via', host, flush=True)
+            if len(data) >= 20 and data[4:8] == struct.pack('>I', 0x2112A442):
+                print('udp ok', ip, flush=True)
                 return True
         except Exception as e:
-            print('udp fail', host, e, flush=True)
+            print('udp fail', ip, e, flush=True)
     return False
 def connect(cfg):
-    with open('/tmp/vpn.ovpn', 'w') as f:
-        f.write(cfg)
-    with open('/tmp/vpn-auth.txt', 'w') as f:
-        f.write('vpn\nvpn\n')
     run('sudo', 'pkill', 'openvpn')
     time.sleep(2)
-    subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/openvpn.log'])
-    time.sleep(13)
+    open('/tmp/vpn.ovpn', 'wb').write(base64.b64decode(cfg))
+    subprocess.Popen(['sudo', 'openvpn', '--config', '/tmp/vpn.ovpn', '--daemon', '--log', '/tmp/vpn.log', '--connect-timeout', '10', '--connect-retry-max', '1'])
+    time.sleep(12)
 def main():
+    print('before', geo(), 'udp', udp_ok(), flush=True)
     route_exception()
-    print('geo before', geo(), 'udp', udp_ok(), flush=True)
-    r = run('curl', '-s', '--max-time', '30', 'https://www.vpngate.net/api/iphone/')
-    rows = []
-    for line in r.stdout.splitlines():
-        if line.startswith('#') or line.startswith('*') or ',' not in line:
-            continue
-        try:
-            row = next(csv.reader(io.StringIO(line)))
-        except Exception:
-            continue
-        if len(row) >= 15 and row[6] == 'KR':
-            rows.append(row)
-    print('KR servers', len(rows), flush=True)
-    random.shuffle(rows)
-    fallback = None
-    seoul_noudp = None
-    for i, row in enumerate(rows[:20]):
-        cfg = base64.b64decode(row[14]).decode('utf-8', 'ignore')
-        cfg = cfg.replace('auth-user-pass', 'auth-user-pass /tmp/vpn-auth.txt')
-        cfg += '\nscript-security 2\nup /etc/openvpn/update-resolv-conf\ndown /etc/openvpn/update-resolv-conf\n'
-        proto = [l.strip() for l in cfg.splitlines() if l.strip().startswith(('proto', 'remote '))]
-        connect(cfg)
+    r = run('curl', '-s', '--max-time', '20', 'https://www.vpngate.net/api/iphone/')
+    lines = [l for l in r.stdout.splitlines() if l and not l.startswith('*')]
+    rows = list(csv.DictReader(io.StringIO('\n'.join(lines))))
+    kr = [x for x in rows if x.get('CountryShort') == 'KR']
+    kr.sort(key=lambda x: -int(x.get('Score') or 0))
+    print('KR servers', len(kr), flush=True)
+    OK = ['Seoul', 'Incheon', 'Suwon', 'Goyang', 'Seongnam', 'Yongin', 'Bucheon', 'Ansan', 'Anyang', 'Namyangju', 'Hwaseong', 'Pyeongtaek', 'Uijeongbu', 'Siheung', 'Paju', 'Gimpo', 'Gwangmyeong', 'Gwangju', 'Gunpo', 'Hanam', 'Osan', 'Icheon', 'Yangju', 'Guri', 'Anseong', 'Pocheon', 'Uiwang', 'Yangpyeong', 'Yeoju', 'Dongducheon', 'Gapyeong', 'Gwacheon', 'Yeoncheon', 'Cheongju', 'Cheonan', 'Jeonju', 'Daejeon', 'Sejong', 'Chuncheon', 'Gangneung', 'Wonju', 'Asan', 'Pohang', 'Gumi', 'Gyeongju', 'Miryang', 'Geoje', 'Tongyeong', 'Sacheon']
+    for i, x in enumerate(kr[:12]):
+        print('try', i, x.get('IP'), 'score', x.get('Score'), flush=True)
+        connect(x['OpenVPN_ConfigData_Base64'])
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
-        print('try', i, row[0], proto, cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and u and any(k in city for k in ('Seoul','Incheon','Daejeon','Gwangju','Jeju','Sejong','Suwon','Seongnam','Cheongju','Jeonju','Chuncheon','Gangwon','Chungcheong','Jeolla','Gyeonggi','Miryang','Geoje','Tongyeong','Sacheon')):
-            print('SEOUL-OK', ip, flush=True)
-            return 0
-        if cc == 'KR' and u and fallback is None:
-            fallback = (row, cfg)
-        if cc == 'KR' and any(k in city for k in ('Seoul','Incheon','Daejeon','Gwangju','Jeju','Sejong','Suwon','Seongnam','Cheongju','Jeonju','Chuncheon','Gangwon','Chungcheong','Jeolla','Gyeonggi')) and seoul_noudp is None:
-            seoul_noudp = (row, cfg)
-    for name, fb in [('KR-FALLBACK', fallback), ('SEOUL-NOUDP', seoul_noudp)]:
-        if fb:
-            row, cfg = fb
-            connect(cfg)
-            print(name, geo(), 'udp', udp_ok(), flush=True)
-            return 0
-    print('VPN-FAIL', geo(), flush=True)
-    return 1
+        print('try', i, 'geo', cc, city, ip, 'udp', u, flush=True)
+        if cc == 'KR' and u and (city.split('/')[0] in OK or i >= 4):
+            print('VPN OK', cc, city, ip, flush=True)
+            return
+    print('VPN FAILED', geo(), flush=True)
 if __name__ == '__main__':
-    raise SystemExit(main())
+    main()
