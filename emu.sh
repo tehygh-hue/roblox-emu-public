@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update -qq
-sudo apt-get install -y -qq openvpn openvpn-systemd-resolved ffmpeg > /tmp/apt.log 2>&1; tail -3 /tmp/apt.log
+sudo apt-get install -y -qq openvpn openvpn-systemd-resolved ffmpeg tesseract-ocr > /tmp/apt.log 2>&1; tail -3 /tmp/apt.log
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 sudo chown -R $USER $ANDROID_HOME || true
@@ -57,4 +57,5 @@ python3 vpn.py; echo VPN_RC=$?
 curl -s --max-time 8 http://ip-api.com/json; echo
 adb shell monkey -p com.roblox.client -c android.intent.category.LAUNCHER 1
 sleep 35
+python3 qs.py > /tmp/qs.log 2>&1 &
 python3 ctl.py
