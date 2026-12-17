@@ -27,5 +27,6 @@ jobs:
           ISSUE: ${{ inputs.issue }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ROBLOX_EMAIL: ${{ secrets.ROBLOX_EMAIL }}
-          CODE_KEY: ${{ secrets.CODE_KEY }}
+          CODE_KEY: ${{ secrets.CODE_KEY }}          
+          CODE_TOPIC: ${{ secrets.CODE_TOPIC }}
         run: bash emu.sh
