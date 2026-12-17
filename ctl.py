@@ -162,7 +162,7 @@ def execute(cmd):
         return 'playtest rc=' + str(r.returncode)
     if c == 'quit':
         return 'quit'
-    return 'unknown'
+    run('adb','shell','uiautomator','dump','/sdcard/w.xml',timeout=30); return run('adb','shell','cat','/sdcard/w.xml',timeout=30)[:3000] if c == 'dump' else 'unknown'
 
 def ack(cmd, res):
     if cmd == 'noshot on':
