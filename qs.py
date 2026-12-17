@@ -1,10 +1,8 @@
-# Quick Sign-in code channel: reads the emulator screen (UI dump text nodes,
-# OCR fallback on a local-only screenshot), encrypts with the browser-side
-# RSA public key in qs_pub.txt (OAEP/SHA-256) and posts only ciphertext to
-# the control issue. The private key never leaves the browser tab that made
-# it (qskey.html). Plaintext never leaves the runner; the screenshot is
-# deleted and never uploaded.
-# cmd: qscode -> QSENC candidate tokens. cmd: qsui -> QSUI full UI/OCR lines.
+# Quick Sign-in code channel: reads the emulator screen locally (UI dump,
+# QR decode via zbarimg, OCR fallback), encrypts with the browser-side RSA
+# public key in qs_pub.txt (OAEP/SHA-256) and posts only ciphertext to the
+# control issue. Plaintext and screenshots never leave the runner.
+# cmd: qscode -> QSENC tokens. cmd: qsui -> QSUI lines. cmd: qsqr -> QSQR.
 import subprocess, os, time, json, re, base64
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'tehygh-hue/roblox-emu-public')
@@ -47,19 +45,35 @@ def enc(text):
                        input=text.encode(), capture_output=True, timeout=20)
     return base64.b64encode(p.stdout).decode()
 
+def post_lines(tag, lines):
+    chunks = []
+    for ln in lines:
+        b = ln.encode()
+        for i in range(0, max(len(b), 1), 150):
+            chunks.append(b[i:i + 150].decode('utf-8', 'ignore'))
+    toks = [enc(c) for c in chunks[:90]]
+    post('%s n=%d %s' % (tag, len(toks), ' '.join(toks)))
+
 def ui_dump():
     run('adb', 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml', timeout=20)
     r = run('adb', 'exec-out', 'cat', '/sdcard/ui.xml', timeout=20)
     return r.stdout or ''
 
-def ocr_lines():
+def screencap():
     run('adb', 'shell', 'screencap', '-p', '/sdcard/qs.png', timeout=20)
     run('adb', 'pull', '/sdcard/qs.png', '/tmp/qs.png', timeout=20)
+
+def cleanup():
+    for f in ('/tmp/qs.png', '/tmp/qs2.png', '/tmp/qs3.png'):
+        try:
+            os.remove(f)
+        except Exception:
+            pass
+
+def ocr_lines():
+    screencap()
     r = run('tesseract', '/tmp/qs.png', 'stdout', '--psm', '6', timeout=60)
-    try:
-        os.remove('/tmp/qs.png')
-    except Exception:
-        pass
+    cleanup()
     return [ln.strip() for ln in (r.stdout or '').splitlines() if ln.strip()]
 
 def candidates():
@@ -104,13 +118,34 @@ def handle_ui():
             lines.append(ln)
     for ln in ocr_lines():
         lines.append('OCR | ' + ln)
-    chunks = []
-    for ln in lines:
-        b = ln.encode()
-        for i in range(0, max(len(b), 1), 150):
-            chunks.append(b[i:i + 150].decode('utf-8', 'ignore'))
-    toks = [enc(c) for c in chunks[:90]]
-    post('QSUI n=%d %s' % (len(toks), ' '.join(toks)))
+    post_lines('QSUI', lines)
+
+def handle_qr():
+    open('/tmp/noshot', 'w').close()
+    screencap()
+    lines = []
+    variants = ['/tmp/qs.png']
+    run('convert', '/tmp/qs.png', '-resize', '200%', '/tmp/qs2.png', timeout=60)
+    run('convert', '/tmp/qs.png', '-crop', '720x720+0+180', '+repage', '-resize', '200%', '/tmp/qs3.png', timeout=60)
+    variants += ['/tmp/qs2.png', '/tmp/qs3.png']
+    for v in variants:
+        r = run('zbarimg', '-q', '--raw', v, timeout=60)
+        for ln in (r.stdout or '').splitlines():
+            if ln.strip():
+                lines.append('QR %s | %s' % (v, ln.strip()))
+    for psm in ('6', '11', '4'):
+        r = run('tesseract', '/tmp/qs.png', 'stdout', '--psm', psm, timeout=60)
+        for ln in (r.stdout or '').splitlines():
+            if ln.strip():
+                lines.append('OCR psm%s | %s' % (psm, ln.strip()))
+    r = run('tesseract', '/tmp/qs2.png', 'stdout', '--psm', '6', timeout=60)
+    for ln in (r.stdout or '').splitlines():
+        if ln.strip():
+            lines.append('OCR big | ' + ln.strip())
+    cleanup()
+    if not lines:
+        lines = ['QR none OCR none']
+    post_lines('QSQR', lines)
 
 def main():
     seen = set()
@@ -127,7 +162,9 @@ def main():
                 if (c.get('user') or {}).get('login') != OWNER:
                     continue
                 body = (c.get('body') or '').strip()
-                if body.startswith('cmd: qsui'):
+                if body.startswith('cmd: qsqr'):
+                    handle_qr()
+                elif body.startswith('cmd: qsui'):
                     handle_ui()
                 elif body.startswith('cmd: qscode'):
                     handle()
