@@ -63,7 +63,7 @@ def main():
     kr.sort(key=lambda x: -int(x.get('Score') or 0))
     print('KR servers', len(kr), flush=True)
     OK = ['Seoul', 'Incheon', 'Suwon', 'Goyang', 'Seongnam', 'Yongin', 'Bucheon', 'Ansan', 'Anyang', 'Namyangju', 'Hwaseong', 'Pyeongtaek', 'Uijeongbu', 'Siheung', 'Paju', 'Gimpo', 'Gwangmyeong', 'Gwangju', 'Gunpo', 'Hanam', 'Osan', 'Icheon', 'Yangju', 'Guri', 'Anseong', 'Pocheon', 'Uiwang', 'Yangpyeong', 'Yeoju', 'Dongducheon', 'Gapyeong', 'Gwacheon', 'Yeoncheon', 'Cheongju', 'Cheonan', 'Jeonju', 'Daejeon', 'Sejong', 'Chuncheon', 'Gangneung', 'Wonju', 'Asan', 'Pohang', 'Gumi', 'Gyeongju', 'Miryang', 'Geoje', 'Tongyeong', 'Sacheon']
-    for i, x in enumerate(kr[:25]):
+    for i, x in enumerate(kr[:80]):
         print('try', i, x.get('IP'), 'score', x.get('Score'), flush=True)
         connect(x['OpenVPN_ConfigData_Base64'])
         cc, city, ip = geo()
