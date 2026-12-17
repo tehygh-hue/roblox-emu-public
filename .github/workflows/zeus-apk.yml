@@ -12,19 +12,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: download and merge
+      - name: download merge sign
         run: |
-          set -x
+          set -ex
           curl -fsSL -o apkeep https://github.com/EFForg/apkeep/releases/download/1.0.0/apkeep-x86_64-unknown-linux-gnu
           chmod +x apkeep
           mkdir -p dl
-          ./apkeep -a com.com2us.es.android.google.kr.normal -d apk-pure dl || ./apkeep -a com.com2us.es.android.google.kr.normal -d apk-combo dl
-          ls -la dl; find dl -type f | head -50
+          ./apkeep -a com.com2us.es.android.google.kr.normal -d apk-pure dl
+          ls -la dl
           curl -fsSL -o APKEditor.jar https://github.com/REAndroid/APKEditor/releases/download/V1.4.1/APKEditor-1.4.1.jar
           F=$(find dl -type f | head -1)
-          echo "SRC=$F"
-          if echo "$F" | grep -qiE '\.(xapk|apks|apkm|zip)$'; then unzip -l "$F" | head -80; fi
-          java -jar APKEditor.jar m -i "$F" -o zeus.apk || cp "$F" zeus.apk
+          unzip -l "$F" | head -80
+          java -jar APKEditor.jar m -i "$F" -o merged.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo $BT
+          $BT/zipalign -f -p 4 merged.apk aligned.apk
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $BT/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out zeus.apk aligned.apk
+          $BT/apksigner verify --verbose zeus.apk
+          $BT/aapt2 dump badging zeus.apk | head -20
           ls -lh zeus.apk
       - name: release
         env:
