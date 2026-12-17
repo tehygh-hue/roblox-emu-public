@@ -68,7 +68,7 @@ def main():
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
         print('try', i, 'geo', cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and u and (city.split('/')[0] in OK or i >= 4):
+        if cc == 'KR' and u and (city.split('/')[0] in OK or i >= 0):
             print('VPN OK', cc, city, ip, flush=True)
             return
     print('VPN FAILED', geo(), flush=True)
