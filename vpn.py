@@ -22,6 +22,7 @@ def route_exception():
         for ip in ips:
             run('sudo', 'ip', 'route', 'add', ip, 'via', gw, 'dev', dev)
             print('route exception', host, ip, flush=True)
+            run('bash','-c',f'echo {ip} {host} | sudo tee -a /etc/hosts')
 def geo():
     r = run('curl', '-s', '--max-time', '8', 'http://ip-api.com/json')
     try:
