@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><title>QS key</title>
+<h1>QS key tool</h1>
+<p>Private key is generated in this tab only and never displayed or sent anywhere. Keep this tab open.</p>
+<button id=gen>Generate keypair</button>
+<p><a id=pub target=_blank rel=noopener>Commit public key (qs_pub.txt)</a></p>
+<textarea id=ct rows=8 cols=90 placeholder='Paste QSENC ciphertext tokens here'></textarea><br>
+<button id=dec>Decrypt</button>
+<pre id=out></pre>
+<script>
+let priv=null;
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+document.getElementById('gen').onclick=async()=>{
+ const kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
+ priv=kp.privateKey;
+ const spki=await crypto.subtle.exportKey('spki',kp.publicKey);
+ const pem='-----BEGIN PUBLIC KEY-----\n'+b64(spki).replace(/(.{64})/g,'$1\n')+'\n-----END PUBLIC KEY-----\n';
+ const a=document.getElementById('pub');
+ a.href='https://github.com/tehygh-hue/roblox-emu-public/new/main?filename=qs_pub.txt&value='+encodeURIComponent(pem);
+ document.getElementById('out').textContent='KEY READY';
+};
+document.getElementById('dec').onclick=async()=>{
+ const toks=document.getElementById('ct').value.trim().split(/\s+/).filter(x=>x.length>20);
+ let lines=[];
+ for(const t of toks){
+  try{const pt=await crypto.subtle.decrypt({name:'RSA-OAEP'},priv,ub64(t));
+   lines.push(new TextDecoder().decode(pt));}
+  catch(e){lines.push('ERR');}
+ }
+ document.getElementById('out').textContent=lines.join('\n');
+};
+</script>
