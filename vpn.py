@@ -63,13 +63,13 @@ def main():
     kr.sort(key=lambda x: -int(x.get('Score') or 0))
     print('KR servers', len(kr), flush=True)
     OK = ['Seoul', 'Incheon', 'Suwon', 'Goyang', 'Seongnam', 'Yongin', 'Bucheon', 'Ansan', 'Anyang', 'Namyangju', 'Hwaseong', 'Pyeongtaek', 'Uijeongbu', 'Siheung', 'Paju', 'Gimpo', 'Gwangmyeong', 'Gwangju', 'Gunpo', 'Hanam', 'Osan', 'Icheon', 'Yangju', 'Guri', 'Anseong', 'Pocheon', 'Uiwang', 'Yangpyeong', 'Yeoju', 'Dongducheon', 'Gapyeong', 'Gwacheon', 'Yeoncheon', 'Cheongju', 'Cheonan', 'Jeonju', 'Daejeon', 'Sejong', 'Chuncheon', 'Gangneung', 'Wonju', 'Asan', 'Pohang', 'Gumi', 'Gyeongju', 'Miryang', 'Geoje', 'Tongyeong', 'Sacheon']
-    for i, x in enumerate(kr[:12]):
+    for i, x in enumerate(kr[:25]):
         print('try', i, x.get('IP'), 'score', x.get('Score'), flush=True)
         connect(x['OpenVPN_ConfigData_Base64'])
         cc, city, ip = geo()
         u = udp_ok() if cc == 'KR' else False
         print('try', i, 'geo', cc, city, ip, 'udp', u, flush=True)
-        if cc == 'KR' and u and (city.split('/')[0] in OK or i >= 0):
+        if cc == 'KR' and u and (city.split('/')[0] == 'Seoul'):
             print('VPN OK', cc, city, ip, flush=True)
             return
     print('VPN FAILED', geo(), flush=True)
