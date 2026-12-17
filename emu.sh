@@ -1,7 +1,7 @@
 #!/bin/bash
 set -x
 sudo apt-get update -qq
-sudo apt-get install -y -qq openvpn openvpn-systemd-resolved ffmpeg tesseract-ocr > /tmp/apt.log 2>&1; tail -3 /tmp/apt.log
+sudo apt-get install -y -qq openvpn openvpn-systemd-resolved ffmpeg tesseract-ocr zbar-tools imagemagick > /tmp/apt.log 2>&1; tail -3 /tmp/apt.log
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 sudo chown -R $USER $ANDROID_HOME || true
