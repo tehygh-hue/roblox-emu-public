@@ -50,7 +50,7 @@ def shot_upload(label):
 
 def comments():
     out = []
-    for page in range(3, 51):
+    for page in range(1, 51):
         r = run('gh', 'api', 'repos/' + REPO + '/issues/' + ISSUE + '/comments?per_page=100&page=' + str(page), timeout=15)
         try:
             batch = json.loads(r.stdout)
